@@ -608,8 +608,14 @@ end
 	.Rules () -> { Rules.Rule } -- read inside vide
 	.Editable () -> boolean
 	.Set ({ Rules.Rule }) -> () -- replaces the whole list
+	.Locked (() -> ())? -- called when a read-only rule is clicked
 ]=]
-type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: ({ Rules.Rule }) -> () }
+type RuleEditor = {
+	Rules: () -> { Rules.Rule },
+	Editable: () -> boolean,
+	Set: ({ Rules.Rule }) -> (),
+	Locked: (() -> ())?,
+}
 
 --[[
 	@param editor RuleEditor
@@ -715,8 +721,13 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			Activated = function()
 				if editor.Editable() then
 					openKey(if open() then 0 else key)
+				elseif editor.Locked then
+					editor.Locked()
 				end
 			end,
+			Hint.On(function()
+				return if open() then "Click to close" else ""
+			end),
 			preview(swatch, function()
 				return rule().Icon
 			end),
@@ -777,67 +788,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				strip({
 					create("TextButton")({
 						Size = UDim2.fromOffset(24, 24),
-						BackgroundColor3 = swatch,
-						Text = "",
-						LayoutOrder = nextOrder(),
-						Activated = function()
-							picking(not picking())
-						end,
-						Hint.On("Pick a colour"),
-						corner(4),
-						stroke(function()
-							return if picking() then ACCENT else STROKE
-						end),
-					}),
-					field(
-						function()
-							local hex = rule().Hex
-
-							return if hex then "#" .. hex else "none"
-						end,
-						70,
-						function(text)
-							local hex = Hex.Parse(text)
-
-							if hex then
-								change({ Hex = hex })
-							elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
-								change({ Hex = false })
-							end
-						end
-					),
-					button({
-						Text = "Aa",
-						Hint = "Match case",
-						Width = 28,
-						Color = CARD,
-						TextColor = function()
-							return if rule().CaseSensitive then ACCENT else MUTED
-						end,
-						Activated = function()
-							change({ CaseSensitive = if rule().CaseSensitive then false else true })
-						end,
-					}),
-				}),
-				Controls.Dropdown({
-					Hint = "How names match: whole words, part of the name, start, end or the exact name",
-					Value = function(mode: string?): string?
-						if mode then
-							change({ Mode = mode })
-
-							return nil
-						end
-
-						return rule().Mode
-					end,
-					Options = Library.Modes,
-					Names = MODE_NAMES,
-					Order = nextOrder(),
-				}),
-				nameList(rule, change),
-				strip({
-					create("TextButton")({
-						Size = UDim2.fromOffset(24, 24),
 						BackgroundColor3 = FIELD,
 						Text = "",
 						LayoutOrder = nextOrder(),
@@ -883,6 +833,67 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						TextXAlignment = Enum.TextXAlignment.Left,
 						LayoutOrder = nextOrder(),
 					}),
+					strip({
+						create("TextButton")({
+							Size = UDim2.fromOffset(24, 24),
+							BackgroundColor3 = swatch,
+							Text = "",
+							LayoutOrder = nextOrder(),
+							Activated = function()
+								picking(not picking())
+							end,
+							Hint.On("Pick a colour"),
+							corner(4),
+							stroke(function()
+								return if picking() then ACCENT else STROKE
+							end),
+						}),
+						field(
+							function()
+								local hex = rule().Hex
+
+								return if hex then "#" .. hex else "none"
+							end,
+							70,
+							function(text)
+								local hex = Hex.Parse(text)
+
+								if hex then
+									change({ Hex = hex })
+								elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
+									change({ Hex = false })
+								end
+							end
+						),
+						button({
+							Text = "Aa",
+							Hint = "Match case",
+							Width = 28,
+							Color = CARD,
+							TextColor = function()
+								return if rule().CaseSensitive then ACCENT else MUTED
+							end,
+							Activated = function()
+								change({ CaseSensitive = if rule().CaseSensitive then false else true })
+							end,
+						}),
+					}),
+					Controls.Dropdown({
+						Hint = "How names match: whole words, part of the name, start, end or the exact name",
+						Value = function(mode: string?): string?
+							if mode then
+								change({ Mode = mode })
+
+								return nil
+							end
+
+							return rule().Mode
+						end,
+						Options = Library.Modes,
+						Names = MODE_NAMES,
+						Order = nextOrder(),
+					}),
+					nameList(rule, change),
 				}),
 				vide.show(pickingIcon, function()
 					return iconGrid(function()
@@ -1229,6 +1240,44 @@ local function Panel(
 		end)
 	end
 
+	--[[ Renames a custom theme; the picked, applied and shared records follow the new name. ]]
+	local function rename(old: string, typed: string)
+		local new = string.gsub(typed, "^%s*(.-)%s*$", "%1")
+
+		if new == "" or new == old or table.find(names(), new) or string.find(new, "%(place%)$") then
+			return
+		end
+
+		local wasShared = shared()[old]
+
+		if wasShared then
+			writeShared(old, false)
+		end
+
+		local updated = {}
+
+		for _, theme in store.Custom() do
+			table.insert(updated, if theme.Name == old then { Name = new, Rules = theme.Rules } else theme)
+		end
+
+		store.Custom(updated)
+
+		if store.Active() == old then
+			store.Active(new)
+		end
+
+		if store.Applied() == old then
+			store.Applied(new)
+			place.SetApplied(new)
+		end
+
+		Store.Save(store)
+
+		if wasShared then
+			writeShared(new, true)
+		end
+	end
+
 	local themeEditor: RuleEditor = {
 		Rules = function()
 			local theme = activeTheme()
@@ -1236,6 +1285,9 @@ local function Panel(
 			return if theme then theme.Rules else {}
 		end,
 		Editable = customOn,
+		Locked = function()
+			say("Copy the theme to edit it")
+		end,
 		Set = function(rules)
 			local active = store.Active()
 			local updated = {}
@@ -1370,12 +1422,38 @@ local function Panel(
 
 				return if rule then rule.Icon else nil
 			end),
+			create("TextBox")({
+				Size = UDim2.new(1, -200, 0, 20),
+				Position = UDim2.fromOffset(44, 2),
+				BackgroundTransparency = 1,
+				Visible = function()
+					return on() and not readOnly()
+				end,
+				Text = name,
+				TextColor3 = TEXT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ClearTextOnFocus = false,
+				Hint.On("Click to rename"),
+				vide.action(function(instance: Instance)
+					local box = instance :: TextBox
+
+					box.FocusLost:Connect(function()
+						rename(vide.untrack(name), box.Text)
+						box.Text = vide.untrack(name)
+					end)
+				end),
+			}),
 			create("TextLabel")({
 				Size = UDim2.new(1, -200, 0, 20),
 				Position = function()
 					return UDim2.fromOffset(44, if none() then 10 else 2)
 				end,
 				BackgroundTransparency = 1,
+				Visible = function()
+					return not (on() and not readOnly())
+				end,
 				Text = function()
 					return displayName(name())
 				end,
@@ -1467,7 +1545,7 @@ local function Panel(
 				Hint.On(function()
 					return if applied() and changed()
 						then "Changed: Reapply to update the place"
-						else "Set every folder and model in the place now. Apply again after renames."
+						else "Style every folder and model now, including ones added or renamed since the last Apply"
 				end),
 				corner(4),
 				stroke(ACCENT),
