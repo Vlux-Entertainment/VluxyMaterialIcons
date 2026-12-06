@@ -1,0 +1,12 @@
+[package]
+name = "green/vluxymaterialicons"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+authors = ["Vlux Entertainment"]
+private = true
+
+[dependencies]
+Signal = "red-blox/signal@2.0.2"
+Trove = "sleitnick/trove@1.8.0"
+vide = "centau/vide@0.4.1" #reactive UI for the plugin's widgets

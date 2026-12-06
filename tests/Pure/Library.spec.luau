@@ -1,0 +1,80 @@
+--!strict
+
+local Hex = require("../../src/Pure/Hex")
+local Library = require("../../src/Pure/Library")
+local Lists = require("../../src/Pure/Lists")
+
+return {
+	["hex accepts short, hashed and padded colors"] = function(expect)
+		expect.equal(Hex.Parse(" #f80 "), "FF8800")
+		expect.equal(Hex.Parse("ff8800"), "FF8800")
+		expect.equal(Hex.Parse("nope"), nil)
+		expect.equal(Hex.Parse("12345"), nil)
+	end,
+
+	["hex splits into channels"] = function(expect)
+		local r, g, b = Hex.ToRgb("FF8001")
+
+		expect.equal(r, 255)
+		expect.equal(g, 128)
+		expect.equal(b, 1)
+	end,
+
+	["lists change a copy and leave the original alone"] = function(expect)
+		local list = { "a", "b", "c" }
+
+		expect.equal(table.concat(Lists.Move(list, 1, 1), ""), "bac")
+		expect.equal(table.concat(Lists.Move(list, 1, -1), ""), "abc")
+		expect.equal(table.concat(Lists.Remove(list, 2), ""), "ac")
+		expect.equal(table.concat(Lists.Add(list, "d"), ""), "abcd")
+		expect.equal(table.concat(list, ""), "abc")
+	end,
+
+	["a taken name gets a number"] = function(expect)
+		expect.equal(Lists.UniqueName({ "Mine", "Mine 2" }, "Mine"), "Mine 3")
+		expect.equal(Lists.UniqueName({}, "Mine"), "Mine")
+	end,
+
+	["loading nothing gives an empty library"] = function(expect)
+		local library = Library.Load(nil)
+
+		expect.equal(library.Active, "")
+		expect.equal(#library.Custom, 0)
+		expect.equal(#library.Mine, 0)
+	end,
+
+	["loading drops bad rules, duplicate names and unknown themes"] = function(expect)
+		local library = Library.Load({
+			Active = "Gone",
+			Custom = {
+				{ Name = "A", Rules = { { Text = "x", Hex = "#abc" }, { Text = "y", Hex = "zzz" }, 5 } },
+				{ Name = "A", Rules = {} },
+				{ Name = "Pastel", Rules = {} },
+			},
+		})
+
+		expect.equal(library.Active, "")
+		expect.equal(#library.Custom, 1)
+		expect.equal(#library.Custom[1].Rules, 1)
+		expect.equal(library.Custom[1].Rules[1].Hex, "AABBCC")
+	end,
+
+	["the user's keyword rule beats the theme's rule"] = function(expect)
+		local library = Library.Load({
+			Active = "Pastel",
+			Mine = { { Text = "Scri", Hex = "112233", Mode = "StartsWith" } },
+		})
+
+		expect.equal((Library.Match(library, "Scripts") :: any).Hex, "112233")
+		expect.equal((Library.Match(library, "Props") :: any).Hex, "C5E8B7")
+		expect.equal(Library.Match(library, "Nothing"), nil)
+	end,
+
+	["an icon id keeps only its digits"] = function(expect)
+		local library = Library.Load({
+			Mine = { { Text = "Ui", Hex = "112233", Icon = "rbxassetid://123", Mode = "Strict" } },
+		})
+
+		expect.equal(library.Mine[1].Icon, "123")
+	end,
+}

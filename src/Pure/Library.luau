@@ -1,0 +1,170 @@
+--!strict
+
+--[=[
+	What the user keeps between sessions: which theme is on, the custom themes they made, and their
+	own rules that sit above any theme. `Load` takes whatever was saved and returns something safe to
+	use, because a saved value can be old, hand-edited or missing. No Roblox API is used here, so it
+	is tested under Lune.
+
+	@class Library
+]=]
+
+local Hex = require("./Hex")
+local Rules = require("./Rules")
+local Themes = require("./Themes")
+
+--[=[
+	@interface Library
+	@within Library
+	.Active string -- the theme that is on; "" for none
+	.Custom { Themes.Theme }
+	.Mine { Rules.Rule } -- the user's own rules
+]=]
+export type Library = { Active: string, Custom: { Themes.Theme }, Mine: { Rules.Rule } }
+
+local MODES = { Strict = true, Contains = true, StartsWith = true, EndsWith = true }
+
+local Library = {}
+
+--[=[
+	@prop Modes { string }
+	@within Library
+]=]
+Library.Modes = { "Contains", "StartsWith", "EndsWith", "Strict" }
+
+--[=[
+	@return Rules.Rule -- the rule the panel adds when "Add rule" is pressed
+]=]
+function Library.NewRule(): Rules.Rule
+	return { Text = "Name", Hex = "FFB74D", Mode = "Contains" }
+end
+
+--[[
+	@param raw any
+	@return Rules.Rule? -- the rule cleaned up, or nil when it is not usable
+]]
+local function loadRule(raw: any): Rules.Rule?
+	if type(raw) ~= "table" or type(raw.Text) ~= "string" or type(raw.Hex) ~= "string" then
+		return nil
+	end
+
+	local hex = Hex.Parse(raw.Hex)
+
+	if not hex then
+		return nil
+	end
+
+	local icon = if type(raw.Icon) == "string" then string.match(raw.Icon, "%d+") else nil
+
+	return {
+		Text = raw.Text,
+		Hex = hex,
+		Icon = icon,
+		Mode = if MODES[raw.Mode] then raw.Mode else "Contains",
+		CaseSensitive = if raw.CaseSensitive == true then true else nil,
+	}
+end
+
+--[[
+	@param raw any
+	@return { Rules.Rule } -- every usable rule in a saved list
+]]
+local function loadRules(raw: any): { Rules.Rule }
+	local list = {}
+
+	if type(raw) == "table" then
+		for _, entry in raw do
+			local rule = loadRule(entry)
+
+			if rule then
+				table.insert(list, rule)
+			end
+		end
+	end
+
+	return list
+end
+
+--[=[
+	@param raw any -- the saved value, or nil when nothing was saved
+	@return Library
+]=]
+function Library.Load(raw: any): Library
+	local saved = if type(raw) == "table" then raw else {}
+	local custom: { Themes.Theme } = {}
+	local seen: { [string]: boolean } = {}
+
+	if type(saved.Custom) == "table" then
+		for _, entry in saved.Custom do
+			if type(entry) == "table" and type(entry.Name) == "string" and entry.Name ~= "" then
+				if not seen[entry.Name] and not Themes.FindBuiltin(entry.Name) then
+					seen[entry.Name] = true
+					table.insert(custom, { Name = entry.Name, Rules = loadRules(entry.Rules) })
+				end
+			end
+		end
+	end
+
+	local library: Library = { Active = "", Custom = custom, Mine = loadRules(saved.Mine) }
+
+	if type(saved.Active) == "string" and Library.Find(library, saved.Active) then
+		library.Active = saved.Active
+	end
+
+	return library
+end
+
+--[=[
+	@param library Library
+	@param name string
+	@return Themes.Theme? -- the built-in or custom theme with that name
+	@return boolean -- whether it is built in, and so cannot be edited
+]=]
+function Library.Find(library: Library, name: string): (Themes.Theme?, boolean)
+	local builtin = Themes.FindBuiltin(name)
+
+	if builtin then
+		return builtin, true
+	end
+
+	for _, theme in library.Custom do
+		if theme.Name == name then
+			return theme, false
+		end
+	end
+
+	return nil, false
+end
+
+--[=[
+	@param library Library
+	@return { string } -- every theme name, built-in ones first
+]=]
+function Library.Names(library: Library): { string }
+	local names = {}
+
+	for _, theme in Themes.Builtin do
+		table.insert(names, theme.Name)
+	end
+
+	for _, theme in library.Custom do
+		table.insert(names, theme.Name)
+	end
+
+	return names
+end
+
+--[=[
+	The user's own rules always win; the active theme is only asked when none of them matches.
+
+	@param library Library
+	@param name string
+	@return Rules.Rule? -- the rule that decides this name's look, or nil to leave it alone
+]=]
+function Library.Match(library: Library, name: string): Rules.Rule?
+	local theme = Library.Find(library, library.Active)
+
+	return Rules.Match(name, library.Mine) or (if theme then Rules.Match(name, theme.Rules) else nil)
+end
+
+return Library

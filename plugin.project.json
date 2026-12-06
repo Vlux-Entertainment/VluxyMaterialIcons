@@ -1,0 +1,9 @@
+{
+  "name": "VluxyMaterialIcons",
+  "tree": {
+    "$path": "src",
+    "Packages": {
+      "$path": "Packages"
+    }
+  }
+}

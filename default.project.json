@@ -1,0 +1,16 @@
+{
+  "name": "VluxyMaterialIcons",
+  "servePlaceIds": [88678433007729],
+  "tree": {
+    "$className": "DataModel",
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "VluxyMaterialIcons": {
+        "$path": "src",
+        "Packages": {
+          "$path": "Packages"
+        }
+      }
+    }
+  }
+}

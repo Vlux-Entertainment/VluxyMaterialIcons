@@ -1,0 +1,31 @@
+# Handoff
+
+## State
+
+Started 2026-12-06 from the FolderThemes scaffold (a local-only experiment, left untouched).
+`npm run verify` is green. Never tried in Studio.
+
+Built:
+
+- `src/Pure/Rules.luau`: a rule has Text, Mode, CaseSensitive, Hex (tint) and an optional Icon
+  (image asset id, digits). `Rules.Match` returns the winning rule.
+- `src/Pure/Library.luau`: `Library.Match` asks the user's rules first, then the active theme.
+- `src/Services/FolderTint.luau`: sweeps Folders and Models. Folders get `IconTint`; a rule with an
+  Icon sets `ExplorerIconContent` on Folders and Models. Models have no tint, so only icon rules
+  touch them. Old values are kept in `VluxyMaterialIcons_PrevIcon` / `_PrevTint`, owned instances are
+  marked `VluxyMaterialIcons_Owned`.
+- `src/Ui/Panel.luau`: purple vide panel; each rule row has an "Icon id" field.
+
+## Facts
+
+- `ExplorerIconContent` (release 747) is a plain `Content`: one icon per image, no sprite sheets.
+  Empty (`Content.none`) shows the normal class icon.
+- `IconTint` (release 738) is Folder-only; only the hue is used.
+
+## Next
+
+1. In Studio: check both properties write as expected and view the panel.
+2. Built-in Material icon set: pick ~50 folder icons from Material Icon Theme (MIT; skip brand
+   logos), convert SVG to PNG, upload to the Vlux group (needs the owner's go-ahead), add their ids
+   to a theme, ship the MIT notice.
+3. Toolbar icons, a real colour picker, place-level rules.
