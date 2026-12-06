@@ -38,7 +38,8 @@ local function title(text: string, width: UDim): any
 		BackgroundTransparency = 1,
 		Text = text,
 		TextColor3 = Style.Text,
-		TextSize = 14,
+		TextTransparency = 0.25,
+		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -180,7 +181,7 @@ function Controls.Slider(props: SliderProps): any
 					return tostring(props.Value())
 				end,
 				TextColor3 = Style.Muted,
-				TextSize = 13,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Right,
 			}),
@@ -285,7 +286,7 @@ function Controls.Dropdown(props: DropdownProps): any
 		}),
 		create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder }),
 		create("TextButton")({
-			Size = UDim2.new(1, 0, 0, 24),
+			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundTransparency = 1,
 			Text = "",
 			LayoutOrder = 0,
@@ -295,7 +296,7 @@ function Controls.Dropdown(props: DropdownProps): any
 			end,
 			create("TextLabel")({
 				Size = UDim2.new(1, -30, 1, 0),
-				Position = UDim2.fromOffset(8, 0),
+				Position = UDim2.fromOffset(Style.Space.M, 0),
 				BackgroundTransparency = 1,
 				Text = function()
 					local value = props.Value()
@@ -303,7 +304,7 @@ function Controls.Dropdown(props: DropdownProps): any
 					return if props.Names then props.Names[value] or value else value
 				end,
 				TextColor3 = Style.Text,
-				TextSize = 13,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -320,24 +321,23 @@ function Controls.Dropdown(props: DropdownProps): any
 		vide.show(open, function()
 			local items: { any } = {
 				create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder }),
-				create("UIPadding")({ PaddingBottom = UDim.new(0, 4) }),
+				create("UIPadding")({ PaddingBottom = UDim.new(0, Style.Space.S) }),
 			}
 
 			for index, option in props.Options do
 				table.insert(
 					items,
 					create("TextButton")({
-						Size = UDim2.new(1, 0, 0, 24),
+						Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 						BackgroundColor3 = Style.Header,
 						BackgroundTransparency = function()
 							return if props.Value() == option then 0 else 1
 						end,
 						Text = if props.Names then props.Names[option] or option else option,
-						TextColor3 = Style.Text,
-						TextTransparency = function()
-							return if props.Value() == option then 0 else 0.15
+						TextColor3 = function()
+							return if props.Value() == option then Style.Text else Style.Subtle
 						end,
-						TextSize = 13,
+						TextSize = Style.Size.Body,
 						Font = Enum.Font.BuilderSans,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						LayoutOrder = index,
@@ -349,7 +349,7 @@ function Controls.Dropdown(props: DropdownProps): any
 								props.Changed()
 							end
 						end,
-						create("UIPadding")({ PaddingLeft = UDim.new(0, 8) }),
+						create("UIPadding")({ PaddingLeft = UDim.new(0, Style.Space.M) }),
 					})
 				)
 			end
@@ -376,11 +376,12 @@ function Controls.Dropdown(props: DropdownProps): any
 		table.insert(
 			row,
 			create("TextLabel")({
-				Size = UDim2.new(labelWidth, -8, 0, 24),
+				Size = UDim2.new(labelWidth, -Style.Space.M, 0, Style.Height.Inline),
 				BackgroundTransparency = 1,
 				Text = props.Label,
 				TextColor3 = Style.Text,
-				TextSize = 14,
+				TextTransparency = 0.25,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			})

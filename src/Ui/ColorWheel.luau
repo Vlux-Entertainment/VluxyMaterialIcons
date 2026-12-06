@@ -180,7 +180,7 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 		}),
 		create("TextButton")({
 			Size = UDim2.fromOffset(BAR, SIZE),
-			Position = UDim2.fromOffset(SIZE + 10, 0),
+			Position = UDim2.fromOffset(SIZE + Style.Space.M, 0),
 			BackgroundColor3 = Color3.new(1, 1, 1),
 			Text = "",
 			AutoButtonColor = false,
@@ -208,7 +208,7 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 		}),
 		create("Frame")({
 			Size = UDim2.fromOffset(40, 40),
-			Position = UDim2.fromOffset(SIZE + BAR + 20, 0),
+			Position = UDim2.fromOffset(SIZE + BAR + Style.Space.M * 2, 0),
 			BackgroundColor3 = color,
 			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.L) }),
 			create("UIStroke")({ Color = Style.Stroke, Thickness = 1 }),

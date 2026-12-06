@@ -40,6 +40,8 @@ local ROW_HEIGHT = Style.Height.Action
 local ROW_GAP = 0
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
+local ROW_BUTTONS = 88
+local HEADER_HEIGHT = 34
 local SEARCH_AFTER = 8
 local SHOWN_NAMES: { [string]: string } =
 	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
@@ -90,6 +92,19 @@ local function stroke(color: any?): any
 end
 
 --[[
+	@return Frame -- a 1 px divider line along the bottom of its parent
+]]
+local function divider(): any
+	return create("Frame")({
+		Size = UDim2.new(1, 0, 0, 1),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Style.Divider,
+		BorderSizePixel = 0,
+	})
+end
+
+--[[
 	@param x number
 	@param y number
 	@return UIPadding
@@ -128,7 +143,7 @@ local function label(text: any, color: Color3?, visible: (() -> boolean)?): any
 		BackgroundTransparency = 1,
 		Text = text,
 		TextColor3 = color or TEXT,
-		TextSize = 14,
+		TextSize = Style.Size.Row,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Visible = visible or true,
@@ -142,13 +157,13 @@ end
 ]]
 local function button(props: { [string]: any }): any
 	return create("TextButton")({
-		Size = UDim2.fromOffset(props.Width or 0, 24),
+		Size = UDim2.fromOffset(props.Width or 0, Style.Height.Inline),
 		AutomaticSize = if props.Width then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
 		BackgroundColor3 = props.Color or CARD,
 		BackgroundTransparency = if props.Color == CARD then 1 else 0,
 		Text = props.Text,
 		TextColor3 = props.TextColor or TEXT,
-		TextSize = 13,
+		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
 		Visible = if props.Visible == nil then true else props.Visible,
 		LayoutOrder = props.Order or nextOrder(),
@@ -156,7 +171,7 @@ local function button(props: { [string]: any }): any
 		corner(Style.Radius.M),
 		Hint.On(props.Hint or ""),
 		if props.Color == CARD then stroke() else nil,
-		if props.Width then nil else padding(8, 0),
+		if props.Width then nil else padding(Style.Space.M, 0),
 	})
 end
 
@@ -174,19 +189,20 @@ local function field(
 	hint: string?
 ): any
 	return create("TextBox")({
-		Size = UDim2.fromOffset(width, 24),
+		Size = UDim2.fromOffset(width, Style.Height.Inline),
 		BackgroundColor3 = FIELD,
 		Text = text,
 		PlaceholderText = placeholder or "",
 		PlaceholderColor3 = MUTED,
 		TextColor3 = TEXT,
-		TextSize = 13,
+		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSans,
 		ClearTextOnFocus = false,
 		ClipsDescendants = true,
 		LayoutOrder = nextOrder(),
 		Hint.On(hint or ""),
 		corner(Style.Radius.S),
+		stroke(),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
 
@@ -206,7 +222,7 @@ local function strip(children: { any }): any
 	table.insert(children, list(Style.Space.M, true))
 
 	return create("Frame")({
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 		BackgroundTransparency = 1,
 		LayoutOrder = nextOrder(),
 		table.unpack(children),
@@ -265,7 +281,7 @@ local function rowButton(
 				task.delay(3, armed, false)
 			end
 		end,
-		corner(4),
+		corner(Style.Radius.M),
 		Hint.On(hint or (if confirm then "Delete (click twice)" else icon)),
 		Icon(icon, {
 			Size = if size then UDim2.fromOffset(16, 16) else nil,
@@ -287,7 +303,7 @@ local function preview(color: () -> Color3, icon: () -> string?, size: number?):
 	return create("Frame")({
 		Size = UDim2.fromOffset(size or 32, size or 32),
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 4, 0.5, 0),
+		Position = UDim2.new(0, Style.Space.M, 0.5, 0),
 		BackgroundColor3 = color,
 		corner(if size then Style.Radius.S else Style.Radius.M),
 		create("ImageLabel")({
@@ -308,20 +324,20 @@ end
 ]]
 local function searchBox(query: any, placeholder: string?): any
 	return create("TextBox")({
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 		BackgroundColor3 = FIELD,
 		Text = "",
 		PlaceholderText = placeholder or "Search...",
 		PlaceholderColor3 = MUTED,
 		TextColor3 = TEXT,
-		TextSize = 13,
+		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSans,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
 		LayoutOrder = nextOrder(),
-		corner(4),
+		corner(Style.Radius.S),
 		stroke(),
-		create("UIPadding")({ PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, 6) }),
+		create("UIPadding")({ PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, Style.Space.M) }),
 		Icon("Search", {
 			Size = UDim2.fromOffset(16, 16),
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -425,7 +441,7 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = FIELD,
 		LayoutOrder = nextOrder(),
-		corner(4),
+		corner(Style.Radius.S),
 		stroke(),
 		list(0),
 		Hint.On("Folder and model names this rule matches"),
@@ -434,29 +450,32 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			LayoutOrder = 2,
-			padding(6, 6),
+			padding(Style.Space.M, Style.Space.M),
 			create("UIListLayout")({
-				Padding = UDim.new(0, 4),
+				Padding = UDim.new(0, Style.Space.S),
 				FillDirection = Enum.FillDirection.Horizontal,
 				Wraps = true,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			vide.indexes(names, function(name: () -> string, index: number)
 				return create("Frame")({
-					Size = UDim2.fromOffset(0, 24),
+					Size = UDim2.fromOffset(0, Style.Height.Inline),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundColor3 = HEADER,
 					LayoutOrder = index,
-					corner(12),
-					create("UIPadding")({ PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 4) }),
-					list(6, true),
+					corner(Style.Height.Inline / 2),
+					create("UIPadding")({
+						PaddingLeft = UDim.new(0, Style.Space.M),
+						PaddingRight = UDim.new(0, Style.Space.S),
+					}),
+					list(Style.Space.M, true),
 					create("TextLabel")({
 						Size = UDim2.fromScale(0, 1),
 						AutomaticSize = Enum.AutomaticSize.X,
 						BackgroundTransparency = 1,
 						Text = name,
 						TextColor3 = TEXT,
-						TextSize = 13,
+						TextSize = Style.Size.Body,
 						Font = Enum.Font.BuilderSans,
 						LayoutOrder = 1,
 					}),
@@ -481,17 +500,17 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 				})
 			end),
 			create("TextBox")({
-				Size = UDim2.fromOffset(120, 24),
+				Size = UDim2.fromOffset(120, Style.Height.Inline),
 				BackgroundColor3 = BACKGROUND,
 				Text = "",
 				PlaceholderText = "+ add name",
 				PlaceholderColor3 = MUTED,
 				TextColor3 = TEXT,
-				TextSize = 13,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSans,
 				ClearTextOnFocus = false,
 				LayoutOrder = 100000,
-				corner(12),
+				corner(Style.Height.Inline / 2),
 				vide.action(function(box: Instance)
 					local input = box :: TextBox
 
@@ -531,6 +550,70 @@ local function themeIcons(): { { Icon: string, Text: string } }
 end
 
 --[[
+	@param selected () -> boolean -- whether this cell is the rule's icon
+	@param props { [string]: any } -- the cell's own properties and children
+	@return TextButton -- a grid cell: clear at rest, filled on hover, outlined when selected
+]]
+local function gridCell(selected: () -> boolean, props: { [any]: any }): any
+	local hovered = vide.source(false)
+
+	props.BackgroundColor3 = function()
+		return if selected() then Style.Selected else HEADER
+	end
+	props.BackgroundTransparency = function()
+		return if selected() or hovered() then 0 else 1
+	end
+	props.AutoButtonColor = false
+	props.Text = ""
+	props.MouseEnter = function()
+		hovered(true)
+	end
+	props.MouseLeave = function()
+		hovered(false)
+	end
+	table.insert(props, corner(Style.Radius.S))
+	table.insert(
+		props,
+		create("UIStroke")({
+			Color = ACCENT,
+			Thickness = 1.5,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Enabled = selected,
+		})
+	)
+	table.insert(
+		props,
+		vide.action(function(instance: Instance)
+			local cell = instance :: GuiObject
+
+			if not vide.untrack(selected) then
+				return
+			end
+
+			-- after layout, scroll the list just enough to show the selected cell
+			task.defer(function()
+				local scroller = cell:FindFirstAncestorWhichIsA("ScrollingFrame")
+
+				if not scroller then
+					return
+				end
+
+				local top = cell.AbsolutePosition.Y - scroller.AbsolutePosition.Y
+				local bottom = top + cell.AbsoluteSize.Y - scroller.AbsoluteWindowSize.Y
+
+				if bottom > 0 then
+					scroller.CanvasPosition += Vector2.new(0, bottom + Style.Space.M)
+				elseif top < 0 then
+					scroller.CanvasPosition += Vector2.new(0, top - Style.Space.M)
+				end
+			end)
+		end)
+	)
+
+	return create("TextButton")(props)
+end
+
+--[[
 	@param current () -> string? -- the icon the rule has now, outlined in the grid
 	@param pick (icon: string?) -> () -- called with the picked icon, or nil for "no icon"
 	@return Frame -- a searchable grid of the built-in icons
@@ -541,16 +624,14 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 
 	table.insert(
 		cells,
-		create("TextButton")({
-			BackgroundColor3 = CARD,
-			Text = "",
+		gridCell(function()
+			return current() == nil
+		end, {
 			LayoutOrder = 0,
 			Activated = function()
 				pick(nil)
 			end,
 			Hint.On("No icon"),
-			corner(Style.Radius.S),
-			stroke(),
 			Icon("Close", {
 				Size = UDim2.fromOffset(20, 20),
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -563,9 +644,9 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	for position, entry in themeIcons() do
 		table.insert(
 			cells,
-			create("TextButton")({
-				BackgroundColor3 = CARD,
-				Text = "",
+			gridCell(function()
+				return current() == entry.Icon
+			end, {
 				LayoutOrder = position,
 				Visible = function()
 					return found(entry.Text, query())
@@ -575,16 +656,6 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 					pick(entry.Icon)
 				end,
 				Hint.On(summary(entry.Text)),
-				corner(Style.Radius.S),
-				create("UIStroke")({
-					Color = function()
-						return if current() == entry.Icon then ACCENT else STROKE
-					end,
-					Thickness = function()
-						return if current() == entry.Icon then 1.5 else 1
-					end,
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-				}),
 				create("ImageLabel")({
 					Size = UDim2.fromOffset(20, 20),
 					AnchorPoint = Vector2.new(0.5, 0.5),
@@ -599,8 +670,9 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	table.insert(
 		cells,
 		create("UIGridLayout")({
-			CellSize = UDim2.fromOffset(32, 32),
-			CellPadding = UDim2.fromOffset(6, 6),
+			CellSize = UDim2.fromOffset(Style.Height.Action, Style.Height.Action),
+			CellPadding = UDim2.fromOffset(Style.Space.M, Style.Space.M),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 	)
@@ -610,10 +682,10 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = FIELD,
 		LayoutOrder = nextOrder(),
-		corner(4),
+		corner(Style.Radius.S),
 		stroke(),
 		padding(Style.Space.M, Style.Space.M),
-		list(6),
+		list(Style.Space.M),
 		searchBox(query, "Search icons or paste an image id"),
 		create("TextButton")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
@@ -622,7 +694,7 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 				return `Use image {Rules.CleanIcon(query()) or ""}`
 			end,
 			TextColor3 = ACCENT,
-			TextSize = 13,
+			TextSize = Style.Size.Body,
 			Font = Enum.Font.BuilderSansMedium,
 			LayoutOrder = nextOrder(),
 			Visible = function()
@@ -633,7 +705,7 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			Activated = function()
 				pick(Rules.CleanIcon(query()))
 			end,
-			corner(4),
+			corner(Style.Radius.M),
 			stroke(ACCENT),
 		}),
 		create("Frame")({
@@ -677,6 +749,12 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	end
 	local picking = vide.source(false)
 	local pickingIcon = vide.source(false)
+	local tagWidth = vide.source(0)
+
+	--[[ @return boolean -- whether the move and delete buttons show ]]
+	local function buttonsShown(): boolean
+		return editor.Editable() and (hovered() or open())
+	end
 
 	--[[ Edits one field of this rule, when the list can be edited. ]]
 	local function change(patch: { [string]: any })
@@ -761,7 +839,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Enabled = open,
 		}),
-		list(4),
+		list(Style.Space.S),
 		create("TextButton")({
 			Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
 			BackgroundTransparency = 1,
@@ -793,11 +871,14 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			}),
 			create("TextLabel")({
 				Size = function()
-					return UDim2.new(1, -78, 0, if detail() == "" then ROW_HEIGHT else 16)
+					local reserve = if buttonsShown()
+						then ROW_BUTTONS
+						elseif detail() ~= "" then tagWidth() + Style.Space.M * 2
+						else Style.Space.M
+
+					return UDim2.new(1, -(36 + reserve), 0, ROW_HEIGHT)
 				end,
-				Position = function()
-					return UDim2.fromOffset(34, if detail() == "" then 0 else 1)
-				end,
+				Position = UDim2.fromOffset(36, 0),
 				BackgroundTransparency = 1,
 				RichText = true,
 				Text = function()
@@ -813,14 +894,27 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 			create("TextLabel")({
-				Size = UDim2.new(1, -78, 0, 14),
-				Position = UDim2.fromOffset(34, 17),
+				Size = UDim2.fromOffset(0, ROW_HEIGHT),
+				AutomaticSize = Enum.AutomaticSize.X,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -Style.Space.M, 0, 0),
 				BackgroundTransparency = 1,
+				Visible = function()
+					return not buttonsShown()
+				end,
 				Text = detail,
 				TextColor3 = SUBTLE,
 				TextSize = Style.Size.Caption,
 				Font = Enum.Font.BuilderSans,
-				TextXAlignment = Enum.TextXAlignment.Left,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				vide.action(function(instance: Instance)
+					local tag = instance :: GuiObject
+
+					tag:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+						tagWidth(tag.AbsoluteSize.X)
+					end)
+					tagWidth(tag.AbsoluteSize.X)
+				end),
 			}),
 			rowButton("Delete", 3, CARD, function()
 				return editor.Editable() and (hovered() or open())
@@ -846,19 +940,19 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				LayoutOrder = 2,
-				padding(10, 10),
+				padding(Style.Space.M, Style.Space.M),
 				list(Style.Space.M),
 				strip({
 					fieldLabel("Icon"),
 					create("TextButton")({
-						Size = UDim2.fromOffset(24, 24),
+						Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
 						BackgroundColor3 = FIELD,
 						Text = "",
 						LayoutOrder = nextOrder(),
 						Activated = function()
 							pickingIcon(not pickingIcon())
 						end,
-						corner(4),
+						corner(Style.Radius.S),
 						stroke(function()
 							return if pickingIcon() then ACCENT else STROKE
 						end),
@@ -891,7 +985,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				strip({
 					fieldLabel("Colour"),
 					create("TextButton")({
-						Size = UDim2.fromOffset(24, 24),
+						Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
 						BackgroundColor3 = swatch,
 						Text = "",
 						LayoutOrder = nextOrder(),
@@ -899,7 +993,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 							picking(not picking())
 						end,
 						Hint.On("Pick a colour"),
-						corner(4),
+						corner(Style.Radius.S),
 						stroke(function()
 							return if picking() then ACCENT else STROKE
 						end),
@@ -924,7 +1018,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					button({
 						Text = "Aa",
 						Hint = "Match case",
-						Width = 24,
+						Width = Style.Height.Inline,
 						Color = CARD,
 						TextColor = function()
 							return if rule().CaseSensitive then ACCENT else MUTED
@@ -1050,7 +1144,7 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 
 	return {
 		create("Frame")({
-			Size = UDim2.new(1, 0, 0, 24),
+			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Visible = function()
@@ -1446,7 +1540,7 @@ local function Panel(
 
 	--[[ @return number -- the height of the message at the bottom, when it shows ]]
 	local function footerHeight(): number
-		return if toast() ~= "" then 32 else 0
+		return if toast() ~= "" then Style.Height.Inline + Style.Space.M else 0
 	end
 
 	--[[
@@ -1501,8 +1595,12 @@ local function Panel(
 		return create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = function()
-				return if on() then Style.Selected else BACKGROUND
+				return if on() then Style.Selected else HEADER
 			end,
+			BackgroundTransparency = function()
+				return if on() or hovered() then 0 else 1
+			end,
+			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
 			LayoutOrder = index,
@@ -1518,20 +1616,17 @@ local function Panel(
 			MouseLeave = function()
 				hovered(false)
 			end,
-			corner(Style.Radius.M),
-			create("UIStroke")({
-				Color = function()
-					return if on() then ACCENT else STROKE
-				end,
-				Transparency = function()
-					return if on() then 0.4 else 0
-				end,
-				Thickness = 1,
-				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			create("Frame")({
+				Size = UDim2.new(0, 2, 1, 0),
+				BackgroundColor3 = ACCENT,
+				BorderSizePixel = 0,
+				Visible = on,
 			}),
+			divider(),
 			Icon("Close", {
 				Size = UDim2.fromOffset(20, 20),
-				Position = UDim2.fromOffset(10, 10),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, Style.Space.M, 0.5, 0),
 				ImageColor3 = MUTED,
 				ZIndex = 2,
 				Visible = none,
@@ -1545,17 +1640,17 @@ local function Panel(
 				local rule = first()
 
 				return if rule then rule.Icon else nil
-			end),
+			end, 20),
 			create("TextBox")({
 				Size = UDim2.new(1, -200, 0, 20),
-				Position = UDim2.fromOffset(44, 2),
+				Position = UDim2.fromOffset(36, 2),
 				BackgroundTransparency = 1,
 				Visible = function()
 					return on() and not readOnly()
 				end,
 				Text = name,
 				TextColor3 = TEXT,
-				TextSize = 14,
+				TextSize = Style.Size.Row,
 				Font = Enum.Font.BuilderSansBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				ClearTextOnFocus = false,
@@ -1572,7 +1667,7 @@ local function Panel(
 			create("TextLabel")({
 				Size = UDim2.new(1, -200, 0, 20),
 				Position = function()
-					return UDim2.fromOffset(44, if none() then 10 else 2)
+					return UDim2.fromOffset(36, if none() then 10 else 2)
 				end,
 				BackgroundTransparency = 1,
 				Visible = function()
@@ -1582,7 +1677,7 @@ local function Panel(
 					return displayName(name())
 				end,
 				TextColor3 = TEXT,
-				TextSize = 14,
+				TextSize = Style.Size.Row,
 				Font = Enum.Font.BuilderSansBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1597,7 +1692,7 @@ local function Panel(
 			}),
 			create("TextLabel")({
 				Size = UDim2.new(1, -200, 0, 16),
-				Position = UDim2.fromOffset(44, 21),
+				Position = UDim2.fromOffset(36, 21),
 				BackgroundTransparency = 1,
 				Visible = function()
 					return not none()
@@ -1619,7 +1714,7 @@ local function Panel(
 					return if shared()[name()] then `{text}   · Shared` else text
 				end,
 				TextColor3 = SUBTLE,
-				TextSize = 12,
+				TextSize = Style.Size.Caption,
 				Font = Enum.Font.BuilderSans,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
@@ -1648,7 +1743,7 @@ local function Panel(
 				makeCustom(true)
 			end, "Copy to edit"),
 			create("TextButton")({
-				Size = UDim2.fromOffset(72, 32),
+				Size = UDim2.fromOffset(72, Style.Height.Action),
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = function()
 					return UDim2.new(1, -4 - 36 * buttons(), 0.5, 0)
@@ -1663,7 +1758,7 @@ local function Panel(
 				TextColor3 = function()
 					return if quiet() then ACCENT else TEXT
 				end,
-				TextSize = 13,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansBold,
 				Activated = apply,
 				Hint.On(function()
@@ -1671,7 +1766,7 @@ local function Panel(
 						then "Changed: Reapply to update the place"
 						else "Style every folder and model now, including ones added or renamed since the last Apply"
 				end),
-				corner(4),
+				corner(Style.Radius.M),
 				stroke(ACCENT),
 			}),
 		})
@@ -1683,7 +1778,7 @@ local function Panel(
 
 		return {
 			create("Frame")({
-				Size = UDim2.new(1, 0, 0, 24),
+				Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 				BackgroundTransparency = 1,
 				LayoutOrder = nextOrder(),
 				Visible = function()
@@ -1695,9 +1790,12 @@ local function Panel(
 			create("Frame")({
 				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
+				BackgroundColor3 = CARD,
+				ClipsDescendants = true,
 				LayoutOrder = nextOrder(),
-				list(4),
+				corner(Style.Radius.L),
+				stroke(),
+				list(0),
 				vide.indexes(names, function(name: () -> string, index: number)
 					return themeRow(name, index, query)
 				end),
@@ -1708,16 +1806,17 @@ local function Panel(
 	--[[ @return Frame -- the top bar: title, new theme and settings ]]
 	local function header(): any
 		return create("Frame")({
-			Size = UDim2.new(1, 0, 0, 34),
+			Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
 			BackgroundColor3 = FIELD,
 			BorderSizePixel = 0,
-			padding(10, 0),
+			padding(Style.Space.M, 0),
+			divider(),
 			create("TextLabel")({
 				Size = UDim2.new(1, -80, 1, 0),
 				BackgroundTransparency = 1,
 				Text = "Themes",
 				TextColor3 = TEXT,
-				TextSize = 15,
+				TextSize = Style.Size.Title,
 				Font = Enum.Font.BuilderSansBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
@@ -1728,13 +1827,16 @@ local function Panel(
 				"Settings",
 				0,
 				function()
-					return if settingsOpen() then ACCENT else FIELD
+					return if settingsOpen() then HEADER else FIELD
 				end,
 				true,
 				function()
 					settingsOpen(not settingsOpen())
 				end,
-				"Settings"
+				"Settings",
+				function()
+					return if settingsOpen() then ACCENT else TEXT
+				end
 			),
 		})
 	end
@@ -1747,9 +1849,9 @@ local function Panel(
 			BackgroundColor3 = CARD,
 			LayoutOrder = nextOrder(),
 			Visible = settingsOpen,
-			corner(8),
+			corner(Style.Radius.L),
 			stroke(),
-			padding(10, 4),
+			padding(Style.Space.M, Style.Space.S),
 			list(0),
 			Controls.Toggle({
 				Label = "Style inside packages",
@@ -1769,7 +1871,17 @@ local function Panel(
 
 	--[[ @return number -- the theme area's height: its content, capped so the rules always get room ]]
 	local function topHeight(): number
-		return math.min(topContent() + 12, math.max(rootHeight() * 0.42, 140))
+		return math.min(topContent() + Style.Space.L, math.max(rootHeight() * 0.42, 140))
+	end
+
+	--[[ @return number -- where the rules header starts: under the top bar, the themes and a gap ]]
+	local function rulesTop(): number
+		return HEADER_HEIGHT + topHeight() + Style.Space.L
+	end
+
+	--[[ @return number -- where the rules scroller starts: under the rules header ]]
+	local function listTop(): number
+		return rulesTop() + headHeight() + Style.Space.S
 	end
 
 	--[[
@@ -1794,24 +1906,23 @@ local function Panel(
 		local addHovered = vide.source(false)
 
 		return create("Frame")({
-			Size = UDim2.new(1, -12, 0, 0),
+			Size = UDim2.fromScale(1, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Position = function()
-				return UDim2.fromOffset(6, 34 + topHeight() + Style.Space.L)
+				return UDim2.fromOffset(0, rulesTop())
 			end,
-			BackgroundColor3 = CARD,
-			corner(8),
-			stroke(),
-			padding(8, 6),
+			BackgroundTransparency = 1,
+			padding(Style.Space.M, 0),
 			create("UIListLayout")({
-				Padding = UDim.new(0, 6),
+				Padding = UDim.new(0, Style.Space.M),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				measured(headHeight),
 			}),
 			create("Frame")({
-				Size = UDim2.new(1, 0, 0, Style.Height.Inline),
+				Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
 				BackgroundTransparency = 1,
 				LayoutOrder = 1,
+				divider(),
 				create("TextLabel")({
 					Size = UDim2.new(1, -24, 1, 0),
 					BackgroundTransparency = 1,
@@ -1841,17 +1952,19 @@ local function Panel(
 				}),
 			}),
 			create("TextButton")({
-				Size = UDim2.new(1, 0, 0, Style.Height.Inline),
+				Size = UDim2.fromOffset(0, Style.Height.Inline),
+				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundColor3 = HEADER,
 				BackgroundTransparency = function()
 					return if addHovered() then 0 else 1
 				end,
 				AutoButtonColor = false,
 				Text = "+ Add rule",
-				TextColor3 = ACCENT,
+				TextColor3 = function()
+					return if addHovered() then ACCENT else MUTED
+				end,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
-				TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = 2,
 				Visible = customOn,
 				Activated = addRule,
@@ -1863,7 +1976,7 @@ local function Panel(
 				end,
 				Hint.On("New rules go first, so they win"),
 				corner(Style.Radius.M),
-				create("UIPadding")({ PaddingLeft = UDim.new(0, Style.Space.M) }),
+				padding(Style.Space.M, 0),
 			}),
 			table.unpack(parts),
 		})
@@ -1892,16 +2005,16 @@ local function Panel(
 				Size = function()
 					return UDim2.new(1, 0, 0, topHeight())
 				end,
-				Position = UDim2.fromOffset(0, 34),
+				Position = UDim2.fromOffset(0, HEADER_HEIGHT),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				CanvasSize = UDim2.fromScale(0, 0),
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
 				ScrollBarThickness = 4,
 				ScrollBarImageColor3 = Style.ScrollBar,
-				padding(6, 6),
+				padding(Style.Space.M, Style.Space.M),
 				create("UIListLayout")({
-					Padding = UDim.new(0, 4),
+					Padding = UDim.new(0, Style.Space.S),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 					measured(topContent),
 				}),
@@ -1914,10 +2027,10 @@ local function Panel(
 					scroller = instance :: ScrollingFrame
 				end),
 				Size = function()
-					return UDim2.new(1, 0, 1, -(34 + topHeight() + headHeight() + 30) - footerHeight())
+					return UDim2.new(1, 0, 1, -listTop() - footerHeight())
 				end,
 				Position = function()
-					return UDim2.fromOffset(0, 34 + topHeight() + headHeight() + 30)
+					return UDim2.fromOffset(0, listTop())
 				end,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
@@ -1925,24 +2038,25 @@ local function Panel(
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
 				ScrollBarThickness = 4,
 				ScrollBarImageColor3 = Style.ScrollBar,
-				padding(6, 6),
-				list(4),
+				padding(Style.Space.M, Style.Space.M),
+				list(Style.Space.S),
 				table.unpack(listParts),
 			}),
 			create("TextLabel")({
-				Size = UDim2.new(1, -12, 0, Style.Height.Inline),
+				Size = UDim2.new(1, -Style.Space.M * 2, 0, Style.Height.Inline),
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -4),
+				Position = UDim2.new(0.5, 0, 1, -Style.Space.M),
 				Visible = function()
 					return toast() ~= ""
 				end,
-				BackgroundColor3 = HEADER,
+				BackgroundColor3 = Style.Tooltip,
 				Text = toast,
 				TextColor3 = TEXT,
-				TextSize = 13,
+				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				ZIndex = 5,
-				corner(4),
+				corner(Style.Radius.M),
+				create("UIStroke")({ Color = Style.TooltipStroke }),
 			}),
 			Hint.Layer(),
 		})
