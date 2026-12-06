@@ -49,7 +49,7 @@ return {
 			Custom = {
 				{ Name = "A", Rules = { { Text = "x", Hex = "#abc" }, { Text = "y", Hex = "zzz" }, 5 } },
 				{ Name = "A", Rules = {} },
-				{ Name = "Pastel", Rules = {} },
+				{ Name = "Project", Rules = {} },
 			},
 		})
 
@@ -61,12 +61,12 @@ return {
 
 	["the user's keyword rule beats the theme's rule"] = function(expect)
 		local library = Library.Load({
-			Active = "Pastel",
+			Active = "Project",
 			Mine = { { Text = "Scri", Hex = "112233", Mode = "StartsWith" } },
 		})
 
 		expect.equal((Library.Match(library, "Scripts") :: any).Hex, "112233")
-		expect.equal((Library.Match(library, "Props") :: any).Hex, "FFD4B8")
+		expect.equal((Library.Match(library, "Props") :: any).Hex, "F29B61")
 		expect.equal(Library.Match(library, "Nothing"), nil)
 	end,
 
