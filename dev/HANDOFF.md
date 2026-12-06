@@ -57,7 +57,8 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
 - Review process the user set (2026-12-06): UX 6 rounds (3 Opus reviewers: designer, Roblox dev,
   critic; then build; then an Opus Studio tester), then UI cleanup 3 rounds, then backend 2 rounds,
   then open and merge the PR. Before each phase change a Fable agent reviews and decides tweaks or
-  extra passes. Reviewer notes live outside the repo; `dev/preview.luau` is the test harness.
+  extra passes; after those are done Fable reviews again, until it approves the move. It may ask for
+  more. Reviewer notes live outside the repo; `dev/preview.luau` is the test harness.
 
 ## Next
 
