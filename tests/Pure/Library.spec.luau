@@ -88,4 +88,12 @@ return {
 		expect.equal(Library.Load(nil).Active, "Material")
 		expect.equal(Library.Load({ Active = "" }).Active, "")
 	end,
+
+	["a rule may have no tint, but a bad tint is dropped"] = function(expect)
+		local library =
+			Library.Load({ Mine = { { Text = "a", Icon = "1", Mode = "Words" }, { Text = "b", Hex = "zz" } } })
+
+		expect.equal(#library.Mine, 1)
+		expect.equal(library.Mine[1].Hex, nil)
+	end,
 }

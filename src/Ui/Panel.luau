@@ -567,7 +567,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	end
 
 	local function swatch(): Color3
-		local r, g, b = Hex.ToRgb(rule().Hex)
+		local r, g, b = Hex.ToRgb(rule().Hex or "2A2C32")
 
 		return Color3.fromRGB(r, g, b)
 	end
@@ -667,7 +667,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				}),
 				field(
 					function()
-						return rule().Hex
+						return rule().Hex or "none"
 					end,
 					70,
 					function(text)
@@ -675,6 +675,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 
 						if hex then
 							change({ Hex = hex })
+						elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
+							change({ Hex = false })
 						end
 					end
 				),
@@ -738,7 +740,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			}),
 			vide.show(picking, function()
 				return ColorWheel(function()
-					return rule().Hex
+					return rule().Hex or "FFFFFF"
 				end, function(hex)
 					change({ Hex = hex })
 				end, nextOrder())
@@ -928,7 +930,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			end),
 			preview(function()
 				local rule = first()
-				local r, g, b = Hex.ToRgb(if rule then rule.Hex else "A090B9")
+				local r, g, b = Hex.ToRgb(if rule and rule.Hex then rule.Hex else "A090B9")
 
 				return Color3.fromRGB(r, g, b)
 			end, function()

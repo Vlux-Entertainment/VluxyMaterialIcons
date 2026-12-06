@@ -19,11 +19,11 @@ export type Theme = { Name: string, Rules: { Rules.Rule } }
 
 --[[
 	@param text string -- comma-separated names, matched as whole words
-	@param hex string
+	@param hex string? -- nil leaves the tint alone
 	@param icon string? -- an image asset id for the Explorer icon
 	@return Rules.Rule
 ]]
-local function rule(text: string, hex: string, icon: string?): Rules.Rule
+local function rule(text: string, hex: string?, icon: string?): Rules.Rule
 	return { Text = text, Hex = hex, Mode = "Words", Icon = icon }
 end
 
@@ -55,24 +55,24 @@ local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furnitu
 ]=]
 local Builtin: { Theme } = {
 	{
-		-- Material Icon Theme folder icons (MIT, see assets/folders); each tint is its icon's own colour
+		-- Material Icon Theme folder icons (MIT, see assets/folders), already coloured, so no tint
 		Name = "Material",
 		Rules = {
-			rule(TEMP, "0097A7", "139521905783604"),
-			rule(TEST, "00BFA5", "75061735582033"),
-			rule(CLIENT, "039BE5", "105886372340204"),
-			rule(SERVER, "FBC02D", "133142077124777"),
-			rule(SHARED, "AB47BC", "109710087018995"),
-			rule(DATA, "FFCA28", "73352861895848"),
-			rule(SOUND, "EF5350", "117913640738925"),
-			rule(NET, "FBC02D", "126190984819380"),
-			rule(UI, "AB47BC", "135178614896953"),
-			rule(MAP, "5C6BC0", "133423476940597"),
-			rule(CHAR, "FF5252", "105142509402683"),
-			rule(TOOL, "1E88E5", "135473152588370"),
-			rule(ANIM, "EC407A", "124692680998863"),
-			rule(VFX, "AB47BC", "127577659608963"),
-			rule(ASSET, "FBC02D", "105841506432439"),
+			rule(TEMP, nil, "139521905783604"),
+			rule(TEST, nil, "75061735582033"),
+			rule(CLIENT, nil, "105886372340204"),
+			rule(SERVER, nil, "133142077124777"),
+			rule(SHARED, nil, "109710087018995"),
+			rule(DATA, nil, "73352861895848"),
+			rule(SOUND, nil, "117913640738925"),
+			rule(NET, nil, "126190984819380"),
+			rule(UI, nil, "135178614896953"),
+			rule(MAP, nil, "133423476940597"),
+			rule(CHAR, nil, "105142509402683"),
+			rule(TOOL, nil, "135473152588370"),
+			rule(ANIM, nil, "124692680998863"),
+			rule(VFX, nil, "127577659608963"),
+			rule(ASSET, nil, "105841506432439"),
 		},
 	},
 	{

@@ -44,13 +44,13 @@ end
 	@return Rules.Rule? -- the rule cleaned up, or nil when it is not usable
 ]]
 local function loadRule(raw: any): Rules.Rule?
-	if type(raw) ~= "table" or type(raw.Text) ~= "string" or type(raw.Hex) ~= "string" then
+	if type(raw) ~= "table" or type(raw.Text) ~= "string" then
 		return nil
 	end
 
-	local hex = Hex.Parse(raw.Hex)
+	local hex = if type(raw.Hex) == "string" then Hex.Parse(raw.Hex) else nil
 
-	if not hex then
+	if raw.Hex ~= nil and not hex then
 		return nil
 	end
 

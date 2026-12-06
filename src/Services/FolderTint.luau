@@ -182,10 +182,16 @@ local function apply(instance: Instance, rule: Rules.Rule?): boolean
 		local icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else previousIcon(instance)
 		local ok = write(instance, "ExplorerIconContent", icon)
 
-		if isFolder then
+		if isFolder and rule.Hex then
 			local r, g, b = Hex.ToRgb(rule.Hex)
 
 			ok = write(instance, "IconTint", Color3.fromRGB(r, g, b)) and ok
+		elseif isFolder then
+			local tint = instance:GetAttribute(PREV_TINT_ATTRIBUTE)
+
+			if typeof(tint) == "Color3" then
+				ok = write(instance, "IconTint", tint) and ok
+			end
 		end
 
 		return ok

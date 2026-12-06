@@ -12,12 +12,12 @@
 	@interface Rule
 	@within Rules
 	.Text string -- the name or keyword; for Words, names split by commas
-	.Hex string -- the tint, as RRGGBB
+	.Hex string? -- the tint, as RRGGBB; nil keeps the folder's own tint
 	.Icon string? -- an image asset id (digits) or an rbxasset:// path; nil keeps the class icon
 	.Mode string -- "Words", "Strict", "Contains", "StartsWith" or "EndsWith"
 	.CaseSensitive boolean? -- Words always ignores case
 ]=]
-export type Rule = { Text: string, Hex: string, Icon: string?, Mode: string, CaseSensitive: boolean? }
+export type Rule = { Text: string, Hex: string?, Icon: string?, Mode: string, CaseSensitive: boolean? }
 
 local Rules = {}
 
