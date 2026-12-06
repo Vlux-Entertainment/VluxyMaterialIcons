@@ -1030,12 +1030,12 @@ local function Panel(
 	local scroller: ScrollingFrame? = nil
 	local rulesBody: GuiObject? = nil
 
-	--[[ Adds one of your rules, opens its editor and scrolls up to the rules. ]]
+	--[[ Adds a rule to the custom theme that is picked, opens its editor and scrolls up to the rules. ]]
 	local function addRule()
-		local rules = Lists.Add(store.Mine(), Library.NewRule())
+		local rules = Lists.Add(themeEditor.Rules(), Library.NewRule())
 
-		mineEditor.Set(rules)
-		openKey(KEY_SPAN + #rules)
+		themeEditor.Set(rules)
+		openKey(2 * KEY_SPAN + #rules)
 
 		if scroller and rulesBody then
 			local y = rulesBody.AbsolutePosition.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y
@@ -1044,9 +1044,9 @@ local function Panel(
 		end
 	end
 
-	--[[ @return boolean -- whether the sticky Add rule bar shows ]]
+	--[[ @return boolean -- whether the sticky Add rule bar shows: only for an editable theme ]]
 	local function footerOn(): boolean
-		return tab() == "Themes" and rulesOpen()
+		return tab() == "Themes" and rulesOpen() and customOn()
 	end
 
 	--[[
@@ -1301,7 +1301,13 @@ local function Panel(
 						label(function()
 							local theme = activeTheme()
 
-							return `{if theme then theme.Name else "No theme"}: rules marked Yours come first, for every theme`
+							if not theme then
+								return "No theme picked"
+							end
+
+							return if customOn()
+								then theme.Name
+								else `{theme.Name} is read-only: Copy it to add or change rules`
 						end, MUTED),
 						table.unpack(ruleList({ mineEditor, themeEditor }, openKey)),
 					}, rulesOpen),
