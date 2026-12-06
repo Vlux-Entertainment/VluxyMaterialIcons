@@ -70,7 +70,7 @@ local Builtin: { Theme } = {
 				"75061735582033"
 			),
 			rule(
-				"client, clients, frontend, frontends, pwa, spa, local, controller, starter player, starter gui, player script, starter character",
+				"client, clients, frontend, frontends, pwa, spa, replicated first, starter character script, starter player script, local, controller, starter player, starter gui, player script, starter character",
 				nil,
 				"105886372340204"
 			),
@@ -79,9 +79,13 @@ local Builtin: { Theme } = {
 				nil,
 				"133142077124777"
 			),
-			rule("admin, admins, moderator, moderators", nil, "88881537647404"),
+			rule("admin, admins, moderator, moderators, moderation, ban, kick", nil, "88881537647404"),
 			rule("api, apis, restapi", nil, "99693015029896"),
-			rule("app, apps, application, applications", nil, "138103376571832"),
+			rule(
+				"app, apps, application, applications, bootstrap, boot, init, initialize, startup, loader, entry, entry point, runtime",
+				nil,
+				"138103376571832"
+			),
 			rule("arc, arcs, archive, archives, archival", nil, "92957726749921"),
 			rule("attachment, attachments", nil, "81896914562452"),
 			rule(
@@ -99,9 +103,9 @@ local Builtin: { Theme } = {
 			rule("blender, blender-assets, blender-files, blender-project, blender-models", nil, "123434555239606"),
 			rule("class, classes, schemas, schema", nil, "109035740733573"),
 			rule("command, commands, commandline, cmd, cli, clis", nil, "117067730516598"),
-			rule("components, widget, widgets, fragments", nil, "93847796552904"),
+			rule("components, widget, widgets, fragments, component, ecs, entity", nil, "93847796552904"),
 			rule(
-				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, props, properties",
+				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, props, properties, tuning, balance, preset, flag, feature flag",
 				nil,
 				"110606817953415"
 			),
@@ -112,7 +116,7 @@ local Builtin: { Theme } = {
 			rule("content, contents", nil, "95487371021413"),
 			rule("context, contexts", nil, "137849477455412"),
 			rule("controls, provider, providers, handler, handlers", nil, "122324122572966"),
-			rule("core", nil, "70814188641252"),
+			rule("core, pure, logic, engine, kernel, domain", nil, "70814188641252"),
 			rule("custom, customs", nil, "81163805101670"),
 			rule("debug, debugger, debugging", nil, "134568625201143"),
 			rule("desktop, display", nil, "116627211557173"),
@@ -149,7 +153,7 @@ local Builtin: { Theme } = {
 				"130987730955375"
 			),
 			rule(
-				"images, image, imgs, img, icons, icon, icos, ico, figures, figure, figs, fig, screenshot, screenshots, screengrab, screengrabs, pic, pics, picture, pictures, photo, photos, photograph, photographs, texture, textures, cam, camera",
+				"images, image, imgs, img, icons, icon, icos, ico, figures, figure, figs, fig, screenshot, screenshots, screengrab, screengrabs, pic, pics, picture, pictures, photo, photos, photograph, photographs, texture, textures, cam, camera, decal, sprite, thumbnail, imagery, ui image",
 				nil,
 				"93993043953593"
 			),
@@ -159,7 +163,11 @@ local Builtin: { Theme } = {
 			rule("interface, interfaces", nil, "93821981910106"),
 			rule("job, jobs", nil, "101393604879500"),
 			rule("json, jsons, jsonc, jsonl", nil, "109081328708592"),
-			rule("key, keys, token, tokens, jwt, secret, secrets", nil, "108047444568271"),
+			rule(
+				"key, keys, token, tokens, jwt, secret, secrets, api key, webhook, secret key",
+				nil,
+				"108047444568271"
+			),
 			rule("layout, layouts", nil, "121153776535667"),
 			rule(
 				"lib, libs, library, libraries, vendor, vendors, thirdparty, third-party, lib64, external, externals, crates",
@@ -167,13 +175,13 @@ local Builtin: { Theme } = {
 				"73975823645650"
 			),
 			rule("license, licenses", nil, "77608658065433"),
-			rule("link, links", nil, "102811914807818"),
+			rule("link, links, tag, collection, binder, binding, attachment point", nil, "102811914807818"),
 			rule("log, logs, logging", nil, "100317846174738"),
 			rule("lua", nil, "104292777697670"),
 			rule("luau", nil, "112896334658444"),
 			rule("mappings, mapping", nil, "135146386286642"),
 			rule(
-				"message, messages, messaging, forum, chat, chats, conversation, conversations, dialog, dialogs",
+				"message, messages, messaging, forum, chat, chats, conversation, conversations, dialog, dialogs, text chat, dialogue, dialog tree, npc dialogue, announcement, broadcast",
 				nil,
 				"107171265879834"
 			),
@@ -215,7 +223,11 @@ local Builtin: { Theme } = {
 			rule("store, stores", nil, "101618057366195"),
 			rule("svg, svgs, vector, vectors", nil, "76944751380562"),
 			rule("syntax, syntaxes, spellcheck, spellcheckers", nil, "72324407613132"),
-			rule("tasks, tickets", nil, "99721837871056"),
+			rule(
+				"tasks, tickets, task, quest, mission, objective, challenge, achievement, daily, reward",
+				nil,
+				"99721837871056"
+			),
 			rule("template, templates", nil, "123422477966946"),
 			rule(
 				"themes, theme, color, colors, colour, colours, design, designs, palette, palettes",
@@ -223,24 +235,28 @@ local Builtin: { Theme } = {
 				"117962413115744"
 			),
 			rule("trash", nil, "132933634747494"),
-			rule("trigger, triggers", nil, "121521269274342"),
+			rule(
+				"trigger, triggers, hitbox, collider, collision, touch, detector, sensor, proximity",
+				nil,
+				"121521269274342"
+			),
 			rule("update, updates, upgrade, upgrades", nil, "125710069941894"),
 			rule("uploads, upload", nil, "78253726407000"),
 			rule("util, utils, utility, utilities", nil, "86685110620403"),
 			rule("vid, vids, video, videos, movie, movies, media", nil, "124766047915041"),
-			rule("view, views, screen, screens, page, pages, public_html, html", nil, "107322347496506"),
+			rule("view, views, screen, screens, page, pages, public_html, html, menu screen", nil, "107322347496506"),
 			rule(
 				"shared, common, replicated, dev package, index, node module, knit, framework, system, manager",
 				nil,
 				"109710087018995"
 			),
 			rule(
-				"db, data, database, databases, sql, storage, state, reducer, atom, stat, save, leaderstat, value, profile, team, attribute, type, definition",
+				"db, data, database, databases, sql, storage, datastore, data store, memory store, leaderboard, persistence, state, reducer, atom, stat, save, leaderstat, value, profile, team, attribute, type, definition",
 				nil,
 				"73352861895848"
 			),
 			rule(
-				"aud, auds, audio, audios, music, song, songs, sound, sounds, voice, voices, recordings, playlist, playlists, sfx, soundtrack, ambience, ambient, bgm, ost, noise, sound group",
+				"aud, auds, audio, audios, music, song, songs, sound, sounds, voice, voices, recordings, playlist, playlists, footstep, voiceline, voice line, sound service, jingle, stinger, sfx, soundtrack, ambience, ambient, bgm, ost, noise, sound group",
 				nil,
 				"117913640738925"
 			),
@@ -250,17 +266,17 @@ local Builtin: { Theme } = {
 				"126190984819380"
 			),
 			rule(
-				"presentation, gui, ui, ux, hud, menu, modal, prompt, button, panel, popup, overlay, shop, notification, component, screen gui",
+				"presentation, gui, ui, ux, hud, menu, modal, prompt, button, panel, popup, overlay, shop, notification, screen gui",
 				nil,
 				"135178614896953"
 			),
 			rule(
-				"global, map, world, level, terrain, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace, checkpoint, obby, road, nature, landscape",
+				"global, stage, round, arena map, place, map, world, level, terrain, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace, checkpoint, obby, road, nature, landscape",
 				nil,
 				"133423476940597"
 			),
 			rule(
-				"bot, bots, robot, robots, agent, agents, character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature, morph",
+				"bot, bots, robot, robots, agent, agents, accessory, hat, clothing, outfit, cosmetic, skin, face, body, bundle, character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature, morph",
 				nil,
 				"105142509402683"
 			),
@@ -275,12 +291,12 @@ local Builtin: { Theme } = {
 				"124692680998863"
 			),
 			rule(
-				"glsl, hlsl, shader, shaders, effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky, post processing",
+				"glsl, hlsl, shader, shaders, weather, atmosphere, cloud, fog, rain, snow, post effect, effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky, post processing",
 				nil,
 				"127577659608963"
 			),
 			rule(
-				"resource, resources, res, asset, assets, static, report, reports, model, prop, mesh, part, object, decoration, deco, furniture, prefab, decal",
+				"resource, resources, res, asset, assets, static, report, reports, vehicle, car, boat, plane, building block, kit piece, model, prop, mesh, part, object, decoration, deco, furniture, prefab",
 				nil,
 				"105841506432439"
 			),

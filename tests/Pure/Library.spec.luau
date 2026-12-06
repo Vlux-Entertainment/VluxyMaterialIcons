@@ -110,5 +110,6 @@ return {
 		expect.equal(icon("Controllers"), "105886372340204")
 		expect.equal(icon("Models"), "105841506432439")
 		expect.equal(icon("ServerUtils"), "133142077124777")
+		expect.equal(icon("Pure"), icon("Core"))
 	end,
 }
