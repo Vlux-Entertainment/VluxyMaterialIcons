@@ -22,14 +22,15 @@ local vide = require("../Packages/vide")
 --[=[
 	@interface FolderTint
 	@within FolderTint
-	.Apply () -> () -- sweeps the place with the library as it is now
+	.Apply ((styled: number) -> ())? -> () -- sweeps the place now; calls back with how many got a rule
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
-	Apply: () -> (),
+	Apply: (((number) -> ())?) -> (),
 	Destroy: () -> (),
 }
 
+local YIELD_EVERY = 400
 local PREV_ATTRIBUTE = "VluxyMaterialIcons_Prev"
 local OLD_OWNED = "VluxyMaterialIcons_Owned"
 local OLD_ICON = "VluxyMaterialIcons_PrevIcon"
@@ -236,17 +237,20 @@ function FolderTint.new(store: Store.Store): FolderTint
 		end
 	end
 
-	--[[ Gives one instance the look the library picks for it. ]]
-	local function update(instance: Instance, library: Library.Library)
+	--[[ Gives one instance the look the library picks for it; returns whether a rule matched. ]]
+	local function update(instance: Instance, library: Library.Library): boolean
 		local skip = not vide.untrack(store.Packages) and inPackage(instance)
+		local rule = if skip then nil else Library.Match(library, instance.Name)
 
-		if not apply(instance, if skip then nil else Library.Match(library, instance.Name)) then
+		if not apply(instance, rule) then
 			warnOnce()
 		end
+
+		return rule ~= nil
 	end
 
 	--[[ Visits every folder and model in the place in chunks, as one undo step. ]]
-	local function sweep()
+	local function sweep(onDone: ((number) -> ())?)
 		if sweeping then
 			again = true
 
@@ -261,6 +265,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			local library = Store.Snapshot(store)
 			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
 			local visited = 0
+			local styled = 0
 
 			for _, name in ROOTS do
 				local root = (game :: any):FindService(name) :: Instance?
@@ -271,13 +276,13 @@ function FolderTint.new(store: Store.Store): FolderTint
 							break
 						end
 
-						if isTarget(instance) then
-							update(instance, library)
+						if isTarget(instance) and update(instance, library) then
+							styled += 1
 						end
 
 						visited += 1
 
-						if visited % vide.untrack(store.Batch) == 0 then
+						if visited % YIELD_EVERY == 0 then
 							task.wait()
 						end
 					end
@@ -287,14 +292,18 @@ function FolderTint.new(store: Store.Store): FolderTint
 			if recording then
 				ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 			end
+
+			if onDone and not again then
+				onDone(styled)
+			end
 		until not again or destroyed
 
 		sweeping = false
 	end
 
 	return {
-		Apply = function()
-			task.spawn(sweep)
+		Apply = function(onDone)
+			task.spawn(sweep, onDone)
 		end,
 		Destroy = function()
 			destroyed = true

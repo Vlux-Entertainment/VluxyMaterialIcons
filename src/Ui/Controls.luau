@@ -8,6 +8,7 @@
 	@class Controls
 ]=]
 
+local Hint = require("./Hint")
 local Icon = require("./Icons")
 local Style = require("./Style")
 local vide = require("../Packages/vide")
@@ -56,11 +57,12 @@ end
 	@interface ToggleProps
 	@within Controls
 	.Label string
+	.Hint string? -- shown on hover
 	.Value vide.Source<boolean>
 	.Changed (() -> ())?
 	.Order number?
 ]=]
-type ToggleProps = { Label: string, Value: any, Changed: (() -> ())?, Order: number? }
+type ToggleProps = { Label: string, Hint: string?, Value: any, Changed: (() -> ())?, Order: number? }
 
 --[=[
 	@param props ToggleProps
@@ -84,6 +86,7 @@ function Controls.Toggle(props: ToggleProps): any
 			end
 		end,
 		title(props.Label, UDim.new(1, -52)),
+		Hint.On(props.Hint or ""),
 		create("Frame")({
 			Size = UDim2.fromOffset(38, 22),
 			AnchorPoint = Vector2.new(1, 0.5),

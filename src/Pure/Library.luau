@@ -10,6 +10,7 @@
 ]=]
 
 local Hex = require("./Hex")
+local Lists = require("./Lists")
 local Rules = require("./Rules")
 local Themes = require("./Themes")
 
@@ -18,10 +19,9 @@ local Themes = require("./Themes")
 	@within Library
 	.Active string -- the picked theme
 	.Custom { Themes.Theme }
-	.Mine { Rules.Rule } -- the user's own rules
 	.Place { Themes.Theme }? -- read-only presets saved in the open place, names ending " (place)"
 ]=]
-export type Library = { Active: string, Custom: { Themes.Theme }, Mine: { Rules.Rule }, Place: { Themes.Theme }? }
+export type Library = { Active: string, Custom: { Themes.Theme }, Place: { Themes.Theme }? }
 
 local PLACE_SUFFIX = " (place)"
 
@@ -108,7 +108,20 @@ function Library.Load(raw: any): Library
 		end
 	end
 
-	local library: Library = { Active = "Default", Custom = custom, Mine = loadRules(saved.Mine) }
+	local mine = loadRules(saved.Mine)
+
+	if #mine > 0 then
+		-- older builds had personal rules for every theme; they become a custom theme once
+		local names = {}
+
+		for _, theme in custom do
+			table.insert(names, theme.Name)
+		end
+
+		table.insert(custom, { Name = Lists.UniqueName(names, "My rules"), Rules = mine })
+	end
+
+	local library: Library = { Active = "Default", Custom = custom }
 
 	if type(saved.Active) == "string" and Library.Find(library, saved.Active) then
 		library.Active = saved.Active
@@ -223,7 +236,7 @@ end
 function Library.Match(library: Library, name: string): Rules.Rule?
 	local theme = Library.Find(library, library.Active)
 
-	return Rules.Match(name, library.Mine) or (if theme then Rules.Match(name, theme.Rules) else nil)
+	return if theme then Rules.Match(name, theme.Rules) else nil
 end
 
 return Library

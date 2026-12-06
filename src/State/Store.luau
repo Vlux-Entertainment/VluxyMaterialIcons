@@ -2,68 +2,74 @@
 
 --[=[
 	The library as vide sources, loaded from and saved to the plugin settings. Panels read the
-	sources inside vide to redraw; after changing a source, call `Store.Save`. Experimental: expect
-	this to be rewritten once the backend is settled.
+	sources inside vide to redraw; after changing a source, call `Store.Save`.
 
 	@class Store
 ]=]
 
 local Library = require("../Pure/Library")
-local Rules = require("../Pure/Rules")
 local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 --[=[
 	@interface Store
 	@within Store
-	.Active vide.Source<string>
+	.Active vide.Source<string> -- the picked theme, shown in the panel
+	.Applied vide.Source<string> -- the theme last applied to this place, "" when unknown
 	.Custom vide.Source<{ Themes.Theme }>
-	.Mine vide.Source<{ Rules.Rule }>
 	.Packages vide.Source<boolean> -- whether to style inside package folders too
-	.Batch vide.Source<number> -- folders and models updated per frame while applying
-	.Place vide.Source<{ Themes.Theme }> -- presets saved in the open place; never saved here
+	.Place vide.Source<{ Themes.Theme }> -- themes shared in the open place; never saved here
 	.Plugin Plugin
 ]=]
 export type Store = {
 	Active: vide.Source<string>,
+	Applied: vide.Source<string>,
 	Custom: vide.Source<{ Themes.Theme }>,
-	Mine: vide.Source<{ Rules.Rule }>,
 	Packages: vide.Source<boolean>,
-	Batch: vide.Source<number>,
 	Place: vide.Source<{ Themes.Theme }>,
 	Plugin: Plugin,
 }
 
 local KEY = "VluxyMaterialIcons_Library_v1"
 local PACKAGES_KEY = "VluxyMaterialIcons_Packages"
-local BATCH_KEY = "VluxyMaterialIcons_Batch"
-local DEFAULT_BATCH = 400
-local BATCH_STOPS = { 100, 200, 400, 600, 800, 1000, 1500, 2000 }
+local APPLIED_KEY = "VluxyMaterialIcons_Applied"
 
 local Store = {}
+
+--[[
+	@param plugin Plugin
+	@param key string
+	@return any -- the saved setting, or nil when it cannot be read
+]]
+local function read(plugin: Plugin, key: string): any
+	local ok, value = pcall(function()
+		return plugin:GetSetting(key)
+	end)
+
+	return if ok then value else nil
+end
+
+--[[
+	@return string -- this place's key in the applied-theme setting
+]]
+local function placeKey(): string
+	return if game.PlaceId ~= 0 then tostring(game.PlaceId) else `local:{game.Name}`
+end
 
 --[=[
 	@param plugin Plugin
 	@return Store
 ]=]
 function Store.new(plugin: Plugin): Store
-	local ok, saved = pcall(function()
-		return plugin:GetSetting(KEY)
-	end)
-	local library = Library.Load(if ok then saved else nil)
-	local packagesOk, packages = pcall(function()
-		return plugin:GetSetting(PACKAGES_KEY)
-	end)
-	local batchOk, batch = pcall(function()
-		return plugin:GetSetting(BATCH_KEY)
-	end)
+	local library = Library.Load(read(plugin, KEY))
+	local applied = read(plugin, APPLIED_KEY)
+	local here = if type(applied) == "table" then applied[placeKey()] else nil
 
 	return {
 		Active = vide.source(library.Active),
+		Applied = vide.source(if type(here) == "string" then here else ""),
 		Custom = vide.source(library.Custom),
-		Mine = vide.source(library.Mine),
-		Packages = vide.source(packagesOk and packages == true),
-		Batch = vide.source(if batchOk and table.find(BATCH_STOPS, batch) then batch else DEFAULT_BATCH),
+		Packages = vide.source(read(plugin, PACKAGES_KEY) == true),
 		Place = vide.source({}),
 		Plugin = plugin,
 	}
@@ -75,22 +81,25 @@ end
 ]=]
 function Store.Snapshot(store: Store): Library.Library
 	return vide.untrack(function()
-		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine(), Place = store.Place() }
+		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place() }
 	end)
 end
 
 --[=[
-	Saves the library to the plugin settings; call after changing any source.
+	Saves the library and settings to the plugin; call after changing any source.
 
 	@param store Store
 ]=]
 function Store.Save(store: Store)
 	pcall(function()
 		local library = Store.Snapshot(store)
+		local applied = read(store.Plugin, APPLIED_KEY)
+		local map = if type(applied) == "table" then applied else {}
 
-		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = library.Custom, Mine = library.Mine })
+		map[placeKey()] = vide.untrack(store.Applied)
+		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = library.Custom })
 		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
-		store.Plugin:SetSetting(BATCH_KEY, vide.untrack(store.Batch))
+		store.Plugin:SetSetting(APPLIED_KEY, map)
 	end)
 end
 

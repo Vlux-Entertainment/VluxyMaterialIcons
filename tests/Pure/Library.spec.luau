@@ -39,7 +39,6 @@ return {
 		local library = Library.Load(nil)
 
 		expect.equal(#library.Custom, 0)
-		expect.equal(#library.Mine, 0)
 	end,
 
 	["loading drops bad rules, duplicate names and unknown themes"] = function(expect)
@@ -58,30 +57,30 @@ return {
 		expect.equal(library.Custom[1].Rules[1].Hex, "AABBCC")
 	end,
 
-	["the user's keyword rule beats the theme's rule"] = function(expect)
+	["old personal rules become a custom theme"] = function(expect)
 		local library = Library.Load({
 			Active = "StandardColored",
 			Mine = { { Text = "Scri", Hex = "112233", Mode = "StartsWith" } },
 		})
 
-		expect.equal((Library.Match(library, "Scripts") :: any).Hex, "112233")
+		expect.equal(library.Custom[1].Name, "My rules")
 		expect.equal((Library.Match(library, "Props") :: any).Hex, "FBC02D")
 		expect.equal(Library.Match(library, "Nothing"), nil)
 	end,
 
 	["an icon id keeps only its digits"] = function(expect)
 		local library = Library.Load({
-			Mine = { { Text = "Ui", Hex = "112233", Icon = "rbxassetid://123", Mode = "Strict" } },
+			Custom = { { Name = "A", Rules = { { Text = "Ui", Hex = "112233", Icon = "rbxassetid://123" } } } },
 		})
 
-		expect.equal(library.Mine[1].Icon, "123")
+		expect.equal(library.Custom[1].Rules[1].Icon, "123")
 	end,
 
 	["an rbxasset icon path is kept as is"] = function(expect)
 		local path = "rbxasset://studio_svg_textures/Shared/InsertableObjects/Dark/Standard/Sound.png"
-		local library = Library.Load({ Mine = { { Text = "sfx", Hex = "112233", Icon = path, Mode = "Words" } } })
+		local library = Library.Load({ Custom = { { Name = "A", Rules = { { Text = "sfx", Icon = path } } } } })
 
-		expect.equal(library.Mine[1].Icon, path)
+		expect.equal(library.Custom[1].Rules[1].Icon, path)
 	end,
 
 	["a fresh install starts on MaterialIcons, a lost theme falls back to Default"] = function(expect)
@@ -90,11 +89,12 @@ return {
 	end,
 
 	["a rule may have no tint, but a bad tint is dropped"] = function(expect)
-		local library =
-			Library.Load({ Mine = { { Text = "a", Icon = "1", Mode = "Words" }, { Text = "b", Hex = "zz" } } })
+		local library = Library.Load({
+			Custom = { { Name = "A", Rules = { { Text = "a", Icon = "1" }, { Text = "b", Hex = "zz" } } } },
+		})
 
-		expect.equal(#library.Mine, 1)
-		expect.equal(library.Mine[1].Hex, nil)
+		expect.equal(#library.Custom[1].Rules, 1)
+		expect.equal(library.Custom[1].Rules[1].Hex, nil)
 	end,
 
 	["Material gives specific icons first and keeps Roblox meanings"] = function(expect)
