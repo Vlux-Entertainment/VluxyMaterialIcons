@@ -96,4 +96,19 @@ return {
 		expect.equal(#library.Mine, 1)
 		expect.equal(library.Mine[1].Hex, nil)
 	end,
+
+	["Material gives specific icons first and keeps Roblox meanings"] = function(expect)
+		local library = Library.Load({ Active = "Material" })
+		local function icon(name: string): string?
+			local rule = Library.Match(library, name)
+
+			return if rule then rule.Icon else nil
+		end
+
+		expect.equal(icon("Utils"), "86685110620403")
+		expect.equal(icon("Backups"), "115647859824770")
+		expect.equal(icon("Controllers"), "105886372340204")
+		expect.equal(icon("Models"), "105841506432439")
+		expect.equal(icon("ServerUtils"), "133142077124777")
+	end,
 }
