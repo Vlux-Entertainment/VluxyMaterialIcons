@@ -153,6 +153,7 @@ local function button(props: { [string]: any }): any
 		Size = UDim2.fromOffset(props.Width or 0, 24),
 		AutomaticSize = if props.Width then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
 		BackgroundColor3 = props.Color or CARD,
+		BackgroundTransparency = if props.Color == CARD then 1 else 0,
 		Text = props.Text,
 		TextColor3 = props.TextColor or TEXT,
 		TextSize = 13,
@@ -500,10 +501,11 @@ local function themeIcons(): { { Icon: string, Text: string } }
 end
 
 --[[
+	@param current () -> string? -- the icon the rule has now, outlined in the grid
 	@param pick (icon: string?) -> () -- called with the picked icon, or nil for "no icon"
 	@return Frame -- a searchable grid of the built-in icons
 ]]
-local function iconGrid(pick: (string?) -> ()): any
+local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	local query = vide.source("")
 	local cells: { any } = {}
 
@@ -542,6 +544,9 @@ local function iconGrid(pick: (string?) -> ()): any
 				end,
 				Hint.On(summary(entry.Text)),
 				corner(4),
+				stroke(function()
+					return if current() == entry.Icon then ACCENT else STROKE
+				end),
 			})
 		)
 	end
@@ -843,7 +848,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					),
 				}),
 				vide.show(pickingIcon, function()
-					return iconGrid(function(icon: string?)
+					return iconGrid(function()
+						return rule().Icon
+					end, function(icon: string?)
 						change({ Icon = icon or false })
 						pickingIcon(false)
 					end)
@@ -1149,6 +1156,11 @@ local function Panel(
 
 		if shared()[name] then
 			writeShared(name, false)
+		end
+
+		if store.Applied() == name then
+			store.Applied("") -- the theme is gone, so nothing names it as applied any more
+			place.SetApplied("")
 		end
 
 		store.Custom(kept)
