@@ -1300,7 +1300,7 @@ local function Panel(
 				Activated = apply,
 				Hint.On(function()
 					return if applied() and changed()
-						then "Changed since applied: Reapply to update the place"
+						then "Changed: Reapply to update the place"
 						else "Set every folder and model in the place now. Apply again after renames."
 				end),
 				corner(4),

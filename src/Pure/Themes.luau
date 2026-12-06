@@ -101,7 +101,7 @@ local Builtin: { Theme } = {
 				nil,
 				"110606817953415"
 			),
-			rule("connection, connections, integration, integrations, remote, remotes", nil, "84445960397925"),
+			rule("connection, connections, integration, integrations", nil, "84445960397925"),
 			rule("console, xbox, ps4, ps5, switch, game, games", nil, "129687126649565"),
 			rule("constant, constants, const, consts", nil, "93561442024363"),
 			rule("container, containers, devcontainer", nil, "94190048357287"),
@@ -293,7 +293,7 @@ local Builtin: { Theme } = {
 				"117913640738925"
 			),
 			rule(
-				"event, events, network, net, bindable, signal, packet, remote event, remote function",
+				"event, events, remote, network, net, bindable, signal, packet, remote event, remote function",
 				nil,
 				"126190984819380"
 			),
@@ -380,7 +380,7 @@ local Builtin: { Theme } = {
 				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, properties, tuning, balance, preset, flag, feature flag",
 				"00ACC1"
 			),
-			rule("connection, connections, integration, integrations, remote, remotes", "00ACC1"),
+			rule("connection, connections, integration, integrations", "00ACC1"),
 			rule("console, xbox, ps4, ps5, switch, game, games", "8BC34A"),
 			rule("constant, constants, const, consts", "607D8B"),
 			rule("container, containers, devcontainer", "0288D1"),
@@ -524,7 +524,10 @@ local Builtin: { Theme } = {
 				"aud, auds, audio, audios, music, song, songs, sound, sounds, voice, voices, recordings, playlist, playlists, footstep, voiceline, voice line, sound service, jingle, stinger, sfx, soundtrack, ambience, ambient, bgm, ost, noise, sound group",
 				"EF5350"
 			),
-			rule("event, events, network, net, bindable, signal, packet, remote event, remote function", "FBC02D"),
+			rule(
+				"event, events, remote, network, net, bindable, signal, packet, remote event, remote function",
+				"FBC02D"
+			),
 			rule(
 				"presentation, gui, ui, ux, hud, menu, modal, button, panel, popup, overlay, notification, screen gui",
 				"AB47BC"

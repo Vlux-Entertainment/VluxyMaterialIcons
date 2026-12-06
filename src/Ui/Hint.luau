@@ -119,7 +119,7 @@ function Hint.Layer(): any
 			Visible = function()
 				return shown() ~= nil
 			end,
-			BackgroundColor3 = Style.Header,
+			BackgroundColor3 = Color3.fromRGB(52, 54, 62),
 			Text = function()
 				local hint = shown()
 
@@ -131,7 +131,7 @@ function Hint.Layer(): any
 			TextWrapped = true,
 			ZIndex = 100,
 			create("UICorner")({ CornerRadius = UDim.new(0, 5) }),
-			create("UIStroke")({ Color = Style.Stroke }),
+			create("UIStroke")({ Color = Color3.fromRGB(80, 83, 92) }),
 		}),
 	})
 end
