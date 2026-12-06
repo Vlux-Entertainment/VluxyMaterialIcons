@@ -69,6 +69,28 @@ function Rules.Words(name: string): { string }
 	return words
 end
 
+local parsed: { [string]: { { string } } } = {}
+
+--[[
+	@param text string -- a rule's comma-separated names
+	@return { { string } } -- each name split into words, worked out once per text
+]]
+local function entries(text: string): { { string } }
+	local cached = parsed[text]
+
+	if not cached then
+		cached = {}
+
+		for entry in string.gmatch(text, "[^,]+") do
+			table.insert(cached, Rules.Words(entry))
+		end
+
+		parsed[text] = cached
+	end
+
+	return cached
+end
+
 --[[
 	@param words { string } -- the instance name's words
 	@param text string -- the rule's comma-separated names
@@ -76,8 +98,7 @@ end
 	@return boolean
 ]]
 local function wordsMatch(words: { string }, text: string, exact: boolean): boolean
-	for entry in string.gmatch(text, "[^,]+") do
-		local wanted = Rules.Words(entry)
+	for _, wanted in entries(text) do
 		local last = if exact then 1 else #words - #wanted + 1
 
 		if #wanted > 0 and (not exact or #wanted == #words) then
