@@ -28,6 +28,7 @@ local STROKE = Color3.fromRGB(44, 46, 52)
 local TEXT = Color3.fromRGB(236, 237, 240)
 local MUTED = Color3.fromRGB(139, 142, 150)
 local ACCENT = Color3.fromRGB(160, 120, 240)
+local SHADOW = "rbxassetid://6014261993" -- Roblox's 9-slice drop shadow
 
 local order = 0
 
@@ -57,6 +58,17 @@ local function stroke(color: any?): any
 		Color = color or STROKE,
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+--[[
+	@param dim number -- how dark the bottom gets, 0 to 255
+	@return UIGradient -- lightens the top of a surface so it reads as lit from above
+]]
+local function sheen(dim: number): any
+	return create("UIGradient")({
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(dim, dim, dim)),
+		Rotation = 90,
 	})
 end
 
@@ -124,6 +136,7 @@ local function button(props: { [string]: any }): any
 		LayoutOrder = props.Order or nextOrder(),
 		Activated = props.Activated,
 		corner(5),
+		sheen(if props.Color == ACCENT then 190 else 225),
 		if props.Width then nil else padding(8, 0),
 	})
 end
@@ -214,7 +227,7 @@ local function preview(color: () -> Color3, icon: () -> string?): any
 		Size = UDim2.fromOffset(32, 32),
 		Position = UDim2.fromOffset(4, 4),
 		BackgroundColor3 = color,
-		corner(4),
+		corner(6),
 		create("ImageLabel")({
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -243,8 +256,9 @@ local function section(title: string, children: { any }): any
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = CARD,
 		LayoutOrder = nextOrder(),
-		corner(6),
+		corner(8),
 		stroke(),
+		sheen(215),
 		list(0),
 		create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 32),
@@ -691,6 +705,14 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			return if theme then theme.Rules[1] else nil
 		end
 
+		--[[ @return string -- how many rules it has, and whether it is built in ]]
+		local function detail(): string
+			local theme, builtin = Library.Find(current(), name())
+			local count = if theme then #theme.Rules else 0
+
+			return `{count} rules · {if builtin then "Built in" else "Custom"}`
+		end
+
 		return create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = function()
@@ -719,8 +741,18 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				return if rule then rule.Icon else nil
 			end),
 			create("TextLabel")({
-				Size = UDim2.new(1, -124, 1, 0),
-				Position = UDim2.fromOffset(44, 0),
+				Size = UDim2.new(1, -124, 0, 16),
+				Position = UDim2.fromOffset(44, 21),
+				BackgroundTransparency = 1,
+				Text = detail,
+				TextColor3 = MUTED,
+				TextSize = 12,
+				Font = Enum.Font.BuilderSans,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			create("TextLabel")({
+				Size = UDim2.new(1, -124, 0, 20),
+				Position = UDim2.fromOffset(44, 2),
 				BackgroundTransparency = 1,
 				Text = name,
 				TextColor3 = TEXT,
@@ -776,39 +808,107 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		}
 	end
 
-	--[[ @return TextButton -- the big on/off button at the top of the Themes tab ]]
+	--[[ @return Frame -- the on/off card at the top of the Themes tab, with a soft shadow and a switch ]]
 	local function powerButton(): any
-		return create("TextButton")({
+		return create("Frame")({
 			Size = UDim2.new(1, 0, 0, 64),
-			BackgroundColor3 = function()
-				return if tint.Enabled() then ACCENT else CARD
-			end,
-			Text = "",
+			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
-			Activated = function()
-				tint.Enabled(not tint.Enabled())
-			end,
-			corner(6),
-			stroke(),
-			create("TextLabel")({
-				Size = UDim2.new(1, 0, 0, 30),
-				Position = UDim2.fromOffset(0, 6),
+			create("ImageLabel")({
+				Size = UDim2.new(1, 16, 1, 16),
+				Position = UDim2.fromOffset(-8, -4),
 				BackgroundTransparency = 1,
-				Text = "◆",
-				TextColor3 = TEXT,
-				TextSize = 26,
-				Font = Enum.Font.BuilderSansBold,
-			}),
-			create("TextLabel")({
-				Size = UDim2.new(1, 0, 0, 20),
-				Position = UDim2.fromOffset(0, 38),
-				BackgroundTransparency = 1,
-				Text = function()
-					return if tint.Enabled() then "Icons On" else "Icons Off"
+				Image = SHADOW,
+				ImageColor3 = function()
+					return if tint.Enabled() then ACCENT else Color3.new(0, 0, 0)
 				end,
-				TextColor3 = TEXT,
-				TextSize = 14,
-				Font = Enum.Font.BuilderSansMedium,
+				ImageTransparency = 0.55,
+				ScaleType = Enum.ScaleType.Slice,
+				SliceCenter = Rect.new(49, 49, 450, 450),
+				ZIndex = 0,
+			}),
+			create("TextButton")({
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = function()
+					return if tint.Enabled() then ACCENT else CARD
+				end,
+				Text = "",
+				Activated = function()
+					tint.Enabled(not tint.Enabled())
+				end,
+				corner(8),
+				stroke(function()
+					return if tint.Enabled() then Color3.fromRGB(190, 160, 255) else STROKE
+				end),
+				create("UIGradient")({
+					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 165)),
+					Rotation = 20,
+				}),
+				create("TextLabel")({
+					Size = UDim2.fromOffset(40, 40),
+					Position = UDim2.fromOffset(12, 12),
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					BackgroundTransparency = 0.88,
+					Text = "◆",
+					TextColor3 = TEXT,
+					TextSize = 20,
+					Font = Enum.Font.BuilderSansBold,
+					corner(20),
+				}),
+				create("TextLabel")({
+					Size = UDim2.new(1, -130, 0, 20),
+					Position = UDim2.fromOffset(64, 12),
+					BackgroundTransparency = 1,
+					Text = function()
+						return if tint.Enabled() then "Icons On" else "Icons Off"
+					end,
+					TextColor3 = TEXT,
+					TextSize = 16,
+					Font = Enum.Font.BuilderSansBold,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+				create("TextLabel")({
+					Size = UDim2.new(1, -130, 0, 16),
+					Position = UDim2.fromOffset(64, 33),
+					BackgroundTransparency = 1,
+					Text = function()
+						if not tint.Enabled() then
+							return "Folders show their normal icons"
+						end
+
+						local theme = activeTheme()
+
+						return if theme then `Using {theme.Name}` else "Using your rules only"
+					end,
+					TextColor3 = function()
+						return if tint.Enabled() then Color3.fromRGB(225, 215, 250) else MUTED
+					end,
+					TextSize = 13,
+					Font = Enum.Font.BuilderSans,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+				}),
+				create("Frame")({
+					Size = UDim2.fromOffset(40, 22),
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -14, 0.5, 0),
+					BackgroundColor3 = function()
+						return if tint.Enabled() then Color3.new(1, 1, 1) else Color3.fromRGB(66, 69, 76)
+					end,
+					BackgroundTransparency = function()
+						return if tint.Enabled() then 0.7 else 0
+					end,
+					corner(11),
+					create("Frame")({
+						Size = UDim2.fromOffset(16, 16),
+						AnchorPoint = Vector2.new(0, 0.5),
+						Position = function()
+							return UDim2.new(0, if tint.Enabled() then 21 else 3, 0.5, 0)
+						end,
+						BackgroundColor3 = Color3.new(1, 1, 1),
+						corner(8),
+					}),
+				}),
 			}),
 		})
 	end
