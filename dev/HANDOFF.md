@@ -51,6 +51,9 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
   `ServerStorage.VluxyMaterialIconsConfig` (attribute `VluxyMaterialIcons_Presets`) by
   `Services/PlaceConfig.luau`; every plugin in that place lists them as "<name> (place)", read-only.
 
+- UI testing: `dev/preview.luau` mounts the panel in a play-test ScreenGui for clicking through
+  with Studio MCP (the user allowed play-tests for this).
+
 ## Next
 
 Branch `feat/ui-tabs` holds all of this; open a PR to `main` when the user is happy.
