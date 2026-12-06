@@ -156,7 +156,7 @@ local function apply(instance: Instance, rule: Rules.Rule?): boolean
 			return false
 		end
 
-		local icon = if rule.Icon then Content.fromUri("rbxassetid://" .. rule.Icon) else previousIcon(instance)
+		local icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else previousIcon(instance)
 		local ok = write(instance, "ExplorerIconContent", icon)
 
 		if isFolder then

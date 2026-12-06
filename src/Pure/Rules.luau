@@ -13,13 +13,36 @@
 	@within Rules
 	.Text string -- the name or keyword; for Words, names split by commas
 	.Hex string -- the tint, as RRGGBB
-	.Icon string? -- the Explorer icon's image asset id, digits only; nil keeps the class icon
+	.Icon string? -- an image asset id (digits) or an rbxasset:// path; nil keeps the class icon
 	.Mode string -- "Words", "Strict", "Contains", "StartsWith" or "EndsWith"
 	.CaseSensitive boolean? -- Words always ignores case
 ]=]
 export type Rule = { Text: string, Hex: string, Icon: string?, Mode: string, CaseSensitive: boolean? }
 
 local Rules = {}
+
+--[=[
+	@prop STUDIO_ICONS string
+	@within Rules
+	Where Studio keeps its own class icons; add a class name and ".png".
+]=]
+Rules.STUDIO_ICONS = "rbxasset://studio_svg_textures/Shared/InsertableObjects/Dark/Standard/"
+
+--[=[
+	@param text string -- what the user typed or what was saved
+	@return string? -- an rbxasset:// path as is, else the asset id's digits, else nil
+]=]
+function Rules.CleanIcon(text: string): string?
+	return string.match(text, "^%s*(rbxasset://[%w_/%.@%-]+)%s*$") or string.match(text, "%d+")
+end
+
+--[=[
+	@param icon string -- a cleaned icon
+	@return string -- the URI to load it from
+]=]
+function Rules.IconUri(icon: string): string
+	return if string.sub(icon, 1, 11) == "rbxasset://" then icon else "rbxassetid://" .. icon
+end
 
 --[[
 	@param word string -- lower case

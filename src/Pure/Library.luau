@@ -54,7 +54,7 @@ local function loadRule(raw: any): Rules.Rule?
 		return nil
 	end
 
-	local icon = if type(raw.Icon) == "string" then string.match(raw.Icon, "%d+") else nil
+	local icon = if type(raw.Icon) == "string" then Rules.CleanIcon(raw.Icon) else nil
 
 	return {
 		Text = raw.Text,

@@ -20,10 +20,16 @@ export type Theme = { Name: string, Rules: { Rules.Rule } }
 --[[
 	@param text string -- comma-separated names, matched as whole words
 	@param hex string
+	@param class string? -- a class whose Studio icon the folder shows
 	@return Rules.Rule
 ]]
-local function rule(text: string, hex: string): Rules.Rule
-	return { Text = text, Hex = hex, Mode = "Words" }
+local function rule(text: string, hex: string, class: string?): Rules.Rule
+	return {
+		Text = text,
+		Hex = hex,
+		Mode = "Words",
+		Icon = if class then `{Rules.STUDIO_ICONS}{class}.png` else nil,
+	}
 end
 
 local TEMP = "temp, tmp, debris, trash, junk, old, backup, archive, unused, deprecated, wip, debug, ignore, cache, misc"
@@ -57,20 +63,20 @@ local Builtin: { Theme } = {
 		Name = "Project",
 		Rules = {
 			rule(TEMP, "F2619B"),
-			rule(TEST, "61F29B"),
-			rule(CLIENT, "619BF2"),
-			rule(SERVER, "F26161"),
-			rule(SHARED, "61F2D5"),
-			rule(DATA, "F2D561"),
-			rule(SOUND, "D561F2"),
-			rule(NET, "6161F2"),
-			rule(UI, "D5F261"),
-			rule(MAP, "61F261"),
-			rule(CHAR, "9B61F2"),
-			rule(TOOL, "9BF261"),
-			rule(ANIM, "61D5F2"),
-			rule(VFX, "F261D5"),
-			rule(ASSET, "F29B61"),
+			rule(TEST, "61F29B", "TestService"),
+			rule(CLIENT, "619BF2", "LocalScript"),
+			rule(SERVER, "F26161", "Script"),
+			rule(SHARED, "61F2D5", "ModuleScript"),
+			rule(DATA, "F2D561", "Configuration"),
+			rule(SOUND, "D561F2", "Sound"),
+			rule(NET, "6161F2", "RemoteEvent"),
+			rule(UI, "D5F261", "ScreenGui"),
+			rule(MAP, "61F261", "Terrain"),
+			rule(CHAR, "9B61F2", "Humanoid"),
+			rule(TOOL, "9BF261", "Tool"),
+			rule(ANIM, "61D5F2", "Animation"),
+			rule(VFX, "F261D5", "ParticleEmitter"),
+			rule(ASSET, "F29B61", "Model"),
 		},
 	},
 }

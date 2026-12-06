@@ -253,7 +253,7 @@ local function preview(color: () -> Color3, icon: () -> string?): any
 			Image = function()
 				local id = icon()
 
-				return if id then "rbxassetid://" .. id else ""
+				return if id then Rules.IconUri(id) else ""
 			end,
 		}),
 	})
@@ -732,7 +732,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					end,
 					150,
 					function(text)
-						change({ Icon = string.match(text, "%d+") or false })
+						change({ Icon = Rules.CleanIcon(text) or false })
 					end
 				),
 			}),

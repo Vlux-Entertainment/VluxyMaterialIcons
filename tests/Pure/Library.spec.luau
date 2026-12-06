@@ -77,4 +77,11 @@ return {
 
 		expect.equal(library.Mine[1].Icon, "123")
 	end,
+
+	["an rbxasset icon path is kept as is"] = function(expect)
+		local path = "rbxasset://studio_svg_textures/Shared/InsertableObjects/Dark/Standard/Sound.png"
+		local library = Library.Load({ Mine = { { Text = "sfx", Hex = "112233", Icon = path, Mode = "Words" } } })
+
+		expect.equal(library.Mine[1].Icon, path)
+	end,
 }
