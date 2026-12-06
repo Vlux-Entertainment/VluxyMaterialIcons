@@ -38,6 +38,7 @@ local KEY = "VluxyMaterialIcons_Library_v1"
 local PACKAGES_KEY = "VluxyMaterialIcons_Packages"
 local BATCH_KEY = "VluxyMaterialIcons_Batch"
 local DEFAULT_BATCH = 400
+local BATCH_STOPS = { 100, 200, 400, 600, 800, 1000, 1500, 2000 }
 
 local Store = {}
 
@@ -62,9 +63,7 @@ function Store.new(plugin: Plugin): Store
 		Custom = vide.source(library.Custom),
 		Mine = vide.source(library.Mine),
 		Packages = vide.source(packagesOk and packages == true),
-		Batch = vide.source(
-			if batchOk and type(batch) == "number" then math.clamp(batch, 100, 2000) else DEFAULT_BATCH
-		),
+		Batch = vide.source(if batchOk and table.find(BATCH_STOPS, batch) then batch else DEFAULT_BATCH),
 		Place = vide.source({}),
 		Plugin = plugin,
 	}

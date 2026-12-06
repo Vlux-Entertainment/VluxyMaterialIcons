@@ -39,6 +39,7 @@ local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local TABS = { "Themes", "Settings" }
+local BATCH_STOPS = { 100, 200, 400, 600, 800, 1000, 1500, 2000 }
 local KEY_SPAN = 100000
 local FOOTER = 44
 local EMPTY_RULE = { Text = "", Mode = "Words" }
@@ -1325,15 +1326,17 @@ local function Panel(
 					}),
 					section("Apply", {
 						Controls.Slider({
-							Label = "Folders per frame",
+							Label = "Apply speed",
 							Value = store.Batch,
-							Min = 100,
-							Max = 2000,
-							Step = 100,
+							Stops = BATCH_STOPS,
+							Color = function(value: number): Color3
+								local at = table.find(BATCH_STOPS, value) or 1
+
+								return ACCENT:Lerp(DANGER, math.clamp((at - 3) / (#BATCH_STOPS - 3), 0, 1))
+							end,
 							Changed = save,
 							Order = nextOrder(),
 						}),
-						label("Higher applies faster, lower keeps Studio smoother", MUTED),
 					}),
 					section("Place presets", {
 						label(function()

@@ -110,18 +110,16 @@ end
 	@within Controls
 	.Label string
 	.Value vide.Source<number>
-	.Min number
-	.Max number
-	.Step number
+	.Stops { number } -- the values it snaps to, smallest first, evenly spaced on the track
+	.Color ((value: number) -> Color3)? -- the fill colour for a value; the accent when nil
 	.Changed (() -> ())? -- called when a drag ends
 	.Order number?
 ]=]
 type SliderProps = {
 	Label: string,
 	Value: any,
-	Min: number,
-	Max: number,
-	Step: number,
+	Stops: { number },
+	Color: ((number) -> Color3)?,
 	Changed: (() -> ())?,
 	Order: number?,
 }
@@ -132,17 +130,21 @@ type SliderProps = {
 ]=]
 function Controls.Slider(props: SliderProps): any
 	local dragging = false
+	local last = #props.Stops
 
 	local function fraction(): number
-		return (props.Value() - props.Min) / (props.Max - props.Min)
+		return ((table.find(props.Stops, props.Value()) or 1) - 1) / (last - 1)
 	end
 
-	--[[ Sets the value from where the pointer is on the track. ]]
+	local function color(): Color3
+		return if props.Color then props.Color(props.Value()) else Style.Accent
+	end
+
+	--[[ Sets the value to the stop nearest the pointer. ]]
 	local function track(bar: GuiObject, position: Vector3)
 		local at = math.clamp((position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-		local raw = props.Min + at * (props.Max - props.Min)
 
-		props.Value(math.clamp(math.round(raw / props.Step) * props.Step, props.Min, props.Max))
+		props.Value(props.Stops[math.round(at * (last - 1)) + 1])
 	end
 
 	--[[ Ends a drag and reports the change. ]]
@@ -216,7 +218,7 @@ function Controls.Slider(props: SliderProps): any
 					Size = function()
 						return UDim2.fromScale(fraction(), 1)
 					end,
-					BackgroundColor3 = Style.Accent,
+					BackgroundColor3 = color,
 					corner(2),
 				}),
 			}),
@@ -228,7 +230,7 @@ function Controls.Slider(props: SliderProps): any
 				end,
 				BackgroundColor3 = Color3.new(1, 1, 1),
 				corner(7),
-				create("UIStroke")({ Color = Style.Accent, Thickness = 2 }),
+				create("UIStroke")({ Color = color, Thickness = 2 }),
 			}),
 		}),
 	})
