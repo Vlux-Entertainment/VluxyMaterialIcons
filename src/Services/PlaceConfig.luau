@@ -1,9 +1,9 @@
 --!strict
 
 --[=[
-	The presets a user chose to save into the place, so every collaborator's plugin offers them. They
-	live in one Configuration, `ServerStorage.VluxyMaterialIconsConfig`, as JSON in one attribute.
-	Nothing is written until the user presses Save; the service keeps `store.Place` in step with it.
+	What a team shares through the place: the custom themes users chose to share, and the theme the
+	place was last styled with. Both live in one Configuration, `ServerStorage.VluxyMaterialIconsConfig`,
+	as JSON in one attribute, written only by Share and Apply. The service keeps the store in step.
 
 	@class PlaceConfig
 ]=]
@@ -15,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Library = require("../Pure/Library")
 local Store = require("../State/Store")
 local Themes = require("../Pure/Themes")
+local vide = require("../Packages/vide")
 
 local CONFIG_NAME = "VluxyMaterialIconsConfig"
 local ATTRIBUTE = "VluxyMaterialIcons_Presets"
@@ -22,13 +23,15 @@ local ATTRIBUTE = "VluxyMaterialIcons_Presets"
 --[=[
 	@interface PlaceConfig
 	@within PlaceConfig
-	.Save ({ Themes.Theme }) -> () -- replaces the place's presets, as one undo step
-	.Remove () -> () -- deletes the config from the place, as one undo step
+	.Save ({ Themes.Theme }) -> () -- replaces the place's shared themes, as one undo step
+	.Remove () -> () -- stops sharing every theme, as one undo step
+	.SetApplied (name: string) -> () -- records which theme the place was styled with
 	.Destroy () -> ()
 ]=]
 export type PlaceConfig = {
 	Save: ({ Themes.Theme }) -> (),
 	Remove: () -> (),
+	SetApplied: (string) -> (),
 	Destroy: () -> (),
 }
 
@@ -67,16 +70,68 @@ end
 function PlaceConfig.new(store: Store.Store): PlaceConfig
 	local connections: { RBXScriptConnection } = {}
 	local watched: RBXScriptConnection? = nil
+	local first = true
 
-	--[[ Reads the config into `store.Place`; a missing or broken config gives no presets. ]]
-	local function read()
+	--[[ @return { [string]: any } -- the config's decoded JSON, or an empty table ]]
+	local function decoded(): { [string]: any }
 		local config = find()
 		local raw = if config then config:GetAttribute(ATTRIBUTE) else nil
-		local ok, decoded = pcall(function()
+		local ok, value = pcall(function()
 			return HttpService:JSONDecode(raw :: string)
 		end)
 
-		store.Place(Library.LoadPlace(if ok and type(raw) == "string" then decoded else nil))
+		return if ok and type(raw) == "string" and type(value) == "table" then value else {}
+	end
+
+	--[[
+		Reads the config into the store: the shared themes, and the theme the place was last styled
+		with. On the first read that theme is also picked, so a teammate opens on what the place uses.
+	]]
+	local function read()
+		local data = decoded()
+		local themes = Library.LoadPlace(data)
+
+		store.Place(themes)
+
+		if type(data.Applied) == "string" and data.Applied ~= "" then
+			local name = data.Applied
+			local mine = false
+
+			for _, theme in vide.untrack(store.Custom) do
+				mine = mine or theme.Name == name
+			end
+
+			if not mine and not Themes.FindBuiltin(name) then
+				name ..= " (place)"
+			end
+
+			store.Applied(name)
+
+			if first then
+				store.Active(name)
+			end
+		end
+
+		first = false
+	end
+
+	--[[ Merges `patch` into the config as one undo step, making the config when there is none. ]]
+	local function write(label: string, patch: { [string]: any })
+		recorded(label, function()
+			local data = decoded()
+
+			for key, value in patch do
+				data[key] = value
+			end
+
+			data.Version = 1
+
+			local config = find() or Instance.new("Configuration")
+
+			config.Name = CONFIG_NAME
+			config:SetAttribute(ATTRIBUTE, HttpService:JSONEncode(data))
+			config.Parent = ServerStorage
+		end)
 	end
 
 	--[[ Follows the config's attribute, swapping to a new config when one appears. ]]
@@ -107,22 +162,13 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 
 	return {
 		Save = function(themes)
-			recorded("VluxyMaterialIcons: save presets to place", function()
-				local config = find() or Instance.new("Configuration")
-
-				config.Name = CONFIG_NAME
-				config:SetAttribute(ATTRIBUTE, HttpService:JSONEncode({ Version = 1, Themes = themes }))
-				config.Parent = ServerStorage
-			end)
+			write("VluxyMaterialIcons: share themes", { Themes = themes })
 		end,
 		Remove = function()
-			local config = find()
-
-			if config then
-				recorded("VluxyMaterialIcons: remove presets from place", function()
-					config:Destroy()
-				end)
-			end
+			write("VluxyMaterialIcons: stop sharing", { Themes = {} })
+		end,
+		SetApplied = function(name)
+			write("VluxyMaterialIcons: record applied theme", { Applied = name })
 		end,
 		Destroy = function()
 			if watched then
