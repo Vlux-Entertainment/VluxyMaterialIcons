@@ -396,7 +396,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 		end
 
 		if not ok then
-			error(err, 0)
+			error(`{err} (Ctrl+Z takes back what it changed)`, 0)
 		end
 
 		return styled
@@ -413,7 +413,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			ok, result = pcall(pass)
 
 			if not ok then
-				warn(`[VluxyMaterialIcons] Apply stopped part way; Ctrl+Z takes back what it changed: {result}`)
+				warn(`[VluxyMaterialIcons] Apply stopped: {result}`)
 			end
 		until not again or destroyed
 
