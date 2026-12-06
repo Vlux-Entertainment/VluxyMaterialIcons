@@ -26,15 +26,20 @@ local function rule(text: string, hex: string): Rules.Rule
 	return { Text = text, Hex = hex, Mode = "Words" }
 end
 
-local CODE = "script, code, module, lib, util, controller, service, component, package"
-local SOUND = "sound, sfx, audio, music, song"
-local MAP = "map, world, level, terrain, environment, lobby, zone"
-local UI = "gui, ui, hud, interface, screen, menu"
-local ASSET = "asset, model, prop, mesh, part"
-local VFX = "effect, vfx, particle, beam, trail"
-local ANIM = "animation, anim, emote"
-local NET = "remote, event, network"
+local CODE =
+	"script, code, module, lib, library, util, utility, helper, controller, service, component, package, system, handler, manager, core, framework, class, shared, client, server, src, source"
+local SOUND = "sound, sfx, audio, music, song, soundtrack, ambience, ambient, voice, bgm, ost, noise"
+local MAP =
+	"map, world, level, terrain, environment, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace"
+local UI = "gui, ui, hud, interface, screen, menu, button, icon, panel, popup, overlay, shop, notification"
+local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furniture, prefab, decal, texture, image"
+local VFX = "effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky"
+local ANIM = "animation, anim, emote, animator, pose, keyframe, cutscene, tween"
+local NET = "remote, event, network, net, bindable, signal, packet, function"
 
+local CHAR = "character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature"
+local TOOL = "tool, weapon, gun, sword, gear, item, inventory, equipment, ability, skill"
+local DATA = "data, config, setting, constant, stat, save, leaderstat, value, profile"
 --[=[
 	@prop Builtin { Theme }
 	@within Themes
@@ -51,6 +56,9 @@ local Builtin: { Theme } = {
 			rule(VFX, "EC407A"),
 			rule(ANIM, "26C6DA"),
 			rule(NET, "8D6E63"),
+			rule(CHAR, "5C6BC0"),
+			rule(TOOL, "78909C"),
+			rule(DATA, "9CCC65"),
 		},
 	},
 	{
@@ -64,6 +72,9 @@ local Builtin: { Theme } = {
 			rule(VFX, "FFD1BA"),
 			rule(ANIM, "B5EAEA"),
 			rule(NET, "D9CBBF"),
+			rule(CHAR, "C3CDF5"),
+			rule(TOOL, "D0D7DD"),
+			rule(DATA, "E0F0C0"),
 		},
 	},
 	{
@@ -77,28 +88,31 @@ local Builtin: { Theme } = {
 			rule(VFX, "FF3030"),
 			rule(ANIM, "00FFFF"),
 			rule(NET, "FFFFFF"),
+			rule(CHAR, "8080FF"),
+			rule(TOOL, "C0C0C0"),
+			rule(DATA, "80FF00"),
 		},
 	},
 	{
 		Name = "Architecture",
 		Rules = {
-			rule("wall", "C9B79C"),
-			rule("floor, tile", "8D6E63"),
-			rule("roof", "B5483A"),
-			rule("door", "D99A3D"),
-			rule("window, glass", "6FB1D6"),
-			rule("stair, staircase, ladder", "A38F7A"),
+			rule("wall, fence, barrier", "C9B79C"),
+			rule("floor, tile, ground, platform", "8D6E63"),
+			rule("roof, ceiling", "B5483A"),
+			rule("door, gate, entrance", "D99A3D"),
+			rule("window, glass, pane", "6FB1D6"),
+			rule("stair, staircase, step, ladder, ramp", "A38F7A"),
 		},
 	},
 	{
 		Name = "Material",
 		Rules = {
-			rule("wood, plank", "A9743F"),
-			rule("stone, rock", "8A8D91"),
-			rule("metal, steel, iron", "B0BEC5"),
+			rule("wood, plank, log, timber", "A9743F"),
+			rule("stone, rock, concrete, cobble, marble", "8A8D91"),
+			rule("metal, steel, iron, copper, gold, chrome", "B0BEC5"),
 			rule("glass", "81D4FA"),
 			rule("brick", "C0563A"),
-			rule("grass, foliage, plant, tree", "66BB6A"),
+			rule("grass, foliage, plant, tree, bush, leaf, flower", "66BB6A"),
 		},
 	},
 }
