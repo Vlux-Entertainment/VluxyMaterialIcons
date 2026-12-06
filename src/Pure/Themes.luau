@@ -26,20 +26,28 @@ local function rule(text: string, hex: string): Rules.Rule
 	return { Text = text, Hex = hex, Mode = "Words" }
 end
 
-local CODE =
-	"script, code, module, lib, library, util, utility, helper, controller, service, component, package, system, handler, manager, core, framework, class, shared, client, server, src, source"
-local SOUND = "sound, sfx, audio, music, song, soundtrack, ambience, ambient, voice, bgm, ost, noise"
+local TEMP = "temp, tmp, debris, trash, junk, old, backup, archive, unused, deprecated, wip, debug, ignore, cache, misc"
+local TEST = "test, spec, testez, jest, story, storybook, benchmark, mock, example, demo, sandbox"
+local CLIENT = "client, local, controller, frontend, starter player, starter gui, player script, starter character"
+local SERVER = "server, backend, service, server script, server storage, admin, anticheat, anti cheat, command, cmdr"
+local SHARED =
+	"shared, common, replicated, module, lib, library, util, utility, helper, package, dev package, vendor, index, include, node module, knit, framework, core, class, system, handler, manager, hook, provider, context, middleware, script, code, src, source"
+local DATA =
+	"data, state, store, reducer, atom, config, setting, constant, stat, save, leaderstat, value, profile, team, attribute, enum, type, definition"
+local SOUND = "sound, sfx, audio, music, song, soundtrack, ambience, ambient, voice, bgm, ost, noise, sound group"
+local NET = "remote, event, network, net, bindable, signal, packet, function, remote event, remote function"
+local UI =
+	"gui, ui, hud, interface, screen, menu, modal, dialog, prompt, button, icon, panel, popup, overlay, page, view, widget, theme, shop, notification, component, screen gui"
 local MAP =
-	"map, world, level, terrain, environment, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace"
-local UI = "gui, ui, hud, interface, screen, menu, button, icon, panel, popup, overlay, shop, notification"
-local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furniture, prefab, decal, texture, image"
-local VFX = "effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky"
+	"map, world, level, terrain, environment, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace, checkpoint, obby, road, nature, landscape"
+local CHAR = "character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature, morph"
+local TOOL =
+	"tool, weapon, gun, sword, gear, item, inventory, equipment, ability, skill, starter gear, starter pack, backpack"
 local ANIM = "animation, anim, emote, animator, pose, keyframe, cutscene, tween"
-local NET = "remote, event, network, net, bindable, signal, packet, function"
+local VFX =
+	"effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky, post processing"
+local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furniture, prefab, decal, texture, image"
 
-local CHAR = "character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature"
-local TOOL = "tool, weapon, gun, sword, gear, item, inventory, equipment, ability, skill"
-local DATA = "data, config, setting, constant, stat, save, leaderstat, value, profile"
 --[=[
 	@prop Builtin { Theme }
 	@within Themes
@@ -48,49 +56,61 @@ local Builtin: { Theme } = {
 	{
 		Name = "Project",
 		Rules = {
-			rule(CODE, "42A5F5"),
-			rule(SOUND, "AB47BC"),
-			rule(MAP, "66BB6A"),
-			rule(UI, "FFCA28"),
-			rule(ASSET, "FF7043"),
-			rule(VFX, "EC407A"),
-			rule(ANIM, "26C6DA"),
-			rule(NET, "8D6E63"),
-			rule(CHAR, "5C6BC0"),
-			rule(TOOL, "78909C"),
-			rule(DATA, "9CCC65"),
+			rule(TEMP, "F2619B"),
+			rule(TEST, "61F29B"),
+			rule(CLIENT, "619BF2"),
+			rule(SERVER, "F26161"),
+			rule(SHARED, "61F2D5"),
+			rule(DATA, "F2D561"),
+			rule(SOUND, "D561F2"),
+			rule(NET, "6161F2"),
+			rule(UI, "D5F261"),
+			rule(MAP, "61F261"),
+			rule(CHAR, "9B61F2"),
+			rule(TOOL, "9BF261"),
+			rule(ANIM, "61D5F2"),
+			rule(VFX, "F261D5"),
+			rule(ASSET, "F29B61"),
 		},
 	},
 	{
 		Name = "Pastel",
 		Rules = {
-			rule(CODE, "A7C7E7"),
-			rule(SOUND, "D7C4F0"),
-			rule(MAP, "C5E8B7"),
-			rule(UI, "FDE2A4"),
-			rule(ASSET, "F7C6D9"),
-			rule(VFX, "FFD1BA"),
-			rule(ANIM, "B5EAEA"),
-			rule(NET, "D9CBBF"),
-			rule(CHAR, "C3CDF5"),
-			rule(TOOL, "D0D7DD"),
-			rule(DATA, "E0F0C0"),
+			rule(TEMP, "FFB8D4"),
+			rule(TEST, "B8FFD4"),
+			rule(CLIENT, "B8D4FF"),
+			rule(SERVER, "FFB8B8"),
+			rule(SHARED, "B8FFF1"),
+			rule(DATA, "FFF1B8"),
+			rule(SOUND, "F1B8FF"),
+			rule(NET, "B8B8FF"),
+			rule(UI, "F1FFB8"),
+			rule(MAP, "B8FFB8"),
+			rule(CHAR, "D4B8FF"),
+			rule(TOOL, "D4FFB8"),
+			rule(ANIM, "B8F1FF"),
+			rule(VFX, "FFB8F1"),
+			rule(ASSET, "FFD4B8"),
 		},
 	},
 	{
 		Name = "High contrast",
 		Rules = {
-			rule(CODE, "00A0FF"),
-			rule(SOUND, "FF00FF"),
+			rule(TEMP, "FF0066"),
+			rule(TEST, "00FF66"),
+			rule(CLIENT, "0066FF"),
+			rule(SERVER, "FF0000"),
+			rule(SHARED, "00FFCC"),
+			rule(DATA, "FFCC00"),
+			rule(SOUND, "CC00FF"),
+			rule(NET, "0000FF"),
+			rule(UI, "CCFF00"),
 			rule(MAP, "00FF00"),
-			rule(UI, "FFFF00"),
-			rule(ASSET, "FF8000"),
-			rule(VFX, "FF3030"),
-			rule(ANIM, "00FFFF"),
-			rule(NET, "FFFFFF"),
-			rule(CHAR, "8080FF"),
-			rule(TOOL, "C0C0C0"),
-			rule(DATA, "80FF00"),
+			rule(CHAR, "6600FF"),
+			rule(TOOL, "66FF00"),
+			rule(ANIM, "00CCFF"),
+			rule(VFX, "FF00CC"),
+			rule(ASSET, "FF6600"),
 		},
 	},
 	{
