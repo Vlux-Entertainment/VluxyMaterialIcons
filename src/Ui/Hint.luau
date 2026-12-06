@@ -53,6 +53,11 @@ function Hint.On(text: any): any
 		object.MouseMoved:Connect(show)
 		object.MouseLeave:Connect(hide)
 		object.Destroying:Connect(hide)
+		object:GetPropertyChangedSignal("Visible"):Connect(function()
+			if not object.Visible then
+				hide()
+			end
+		end)
 		object.InputBegan:Connect(function(input: InputObject)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				hide()

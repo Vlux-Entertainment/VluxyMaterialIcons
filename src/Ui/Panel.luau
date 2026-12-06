@@ -649,7 +649,19 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			return
 		end
 
-		editor.Set(if step == 0 then Lists.Remove(editor.Rules(), index) else Lists.Move(editor.Rules(), index, step))
+		local rules = editor.Rules()
+		local target = index + step
+
+		if step == 0 then
+			openKey(0)
+			editor.Set(Lists.Remove(rules, index))
+		elseif target >= 1 and target <= #rules then
+			if open() then
+				openKey(key + step) -- the editor moves with its rule
+			end
+
+			editor.Set(Lists.Move(rules, index, step))
+		end
 	end
 
 	local function swatch(): Color3
@@ -860,6 +872,16 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 								return if icon then Rules.IconUri(icon) else ""
 							end,
 						}),
+					}),
+					create("TextLabel")({
+						Size = UDim2.fromOffset(40, 24),
+						BackgroundTransparency = 1,
+						Text = "Icon",
+						TextColor3 = MUTED,
+						TextSize = 13,
+						Font = Enum.Font.BuilderSans,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						LayoutOrder = nextOrder(),
 					}),
 				}),
 				vide.show(pickingIcon, function()
