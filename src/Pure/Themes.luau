@@ -27,28 +27,6 @@ local function rule(text: string, hex: string?, icon: string?): Rules.Rule
 	return { Text = text, Hex = hex, Mode = "Words", Icon = icon }
 end
 
-local TEMP = "temp, tmp, debris, trash, junk, old, backup, archive, unused, deprecated, wip, debug, ignore, cache, misc"
-local TEST = "test, spec, testez, jest, story, storybook, benchmark, mock, example, demo, sandbox"
-local CLIENT = "client, local, controller, frontend, starter player, starter gui, player script, starter character"
-local SERVER = "server, backend, service, server script, server storage, admin, anticheat, anti cheat, command, cmdr"
-local SHARED =
-	"shared, common, replicated, module, lib, library, util, utility, helper, package, dev package, vendor, index, include, node module, knit, framework, core, class, system, handler, manager, hook, provider, context, middleware, script, code, src, source"
-local DATA =
-	"data, state, store, reducer, atom, config, setting, constant, stat, save, leaderstat, value, profile, team, attribute, enum, type, definition"
-local SOUND = "sound, sfx, audio, music, song, soundtrack, ambience, ambient, voice, bgm, ost, noise, sound group"
-local NET = "remote, event, network, net, bindable, signal, packet, function, remote event, remote function"
-local UI =
-	"gui, ui, hud, interface, screen, menu, modal, dialog, prompt, button, icon, panel, popup, overlay, page, view, widget, theme, shop, notification, component, screen gui"
-local MAP =
-	"map, world, level, terrain, environment, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace, checkpoint, obby, road, nature, landscape"
-local CHAR = "character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature, morph"
-local TOOL =
-	"tool, weapon, gun, sword, gear, item, inventory, equipment, ability, skill, starter gear, starter pack, backpack"
-local ANIM = "animation, anim, emote, animator, pose, keyframe, cutscene, tween"
-local VFX =
-	"effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky, post processing"
-local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furniture, prefab, decal, texture, image"
-
 --[=[
 	@prop Builtin { Theme }
 	@within Themes
@@ -119,7 +97,7 @@ local Builtin: { Theme } = {
 			rule("command, commands, commandline, cmd, cli, clis", nil, "117067730516598"),
 			rule("components, widget, widgets, fragments, component, ecs, entity", nil, "93847796552904"),
 			rule(
-				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, props, properties, tuning, balance, preset, flag, feature flag",
+				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, properties, tuning, balance, preset, flag, feature flag",
 				nil,
 				"110606817953415"
 			),
@@ -357,23 +335,224 @@ local Builtin: { Theme } = {
 		},
 	},
 	{
+		-- The MaterialIcons rules with no icons, tinted like each icon's folder.
 		Name = "StandardColored",
 		Rules = {
-			rule(TEMP, "F2619B"),
-			rule(TEST, "61F29B"),
-			rule(CLIENT, "619BF2"),
-			rule(SERVER, "F26161"),
-			rule(SHARED, "61F2D5"),
-			rule(DATA, "F2D561"),
-			rule(SOUND, "D561F2"),
-			rule(NET, "6161F2"),
-			rule(UI, "D5F261"),
-			rule(MAP, "61F261"),
-			rule(CHAR, "9B61F2"),
-			rule(TOOL, "9BF261"),
-			rule(ANIM, "61D5F2"),
-			rule(VFX, "F261D5"),
-			rule(ASSET, "F29B61"),
+			rule("temp, tmp, cached, cache, debris, junk, old, unused, deprecated, wip, ignore", "0097A7"),
+			rule("test, tests, testing, snapshots, spec, specs, testfiles, testez, jest, story, storybook", "00BFA5"),
+			rule(
+				"client, clients, frontend, frontends, pwa, spa, replicated first, starter character script, starter player script, local, controller, starter player, starter gui, player script, starter character",
+				"039BE5"
+			),
+			rule(
+				"server, servers, backend, backends, infrastructure, infra, service, server script, server storage, anticheat, anti cheat, cmdr",
+				"FBC02D"
+			),
+			rule("admin, admins, moderator, moderators, moderation, ban, kick", "546E7A"),
+			rule("api, apis, restapi", "FBC02D"),
+			rule(
+				"app, apps, application, applications, bootstrap, boot, init, initialize, startup, loader, entry, entry point, runtime",
+				"EF5350"
+			),
+			rule("arc, arcs, archive, archives, archival", "FFA726"),
+			rule("attachment, attachments", "9C27B0"),
+			rule("bkp, bkps, bak, baks, backup, backups, back-up, back-ups, history, histories", "8D6E63"),
+			rule("base, bases", "8D6E63"),
+			rule("batch, batchs, batches", "616161"),
+			rule(
+				"benchmark, benchmarks, bench, benches, performance, perf, profiling, measure, measures, measurement",
+				"1E88E5"
+			),
+			rule("bibliography, bibliographies, book, books", "A1887F"),
+			rule("blender, blender-assets, blender-files, blender-project, blender-models", "FF9800"),
+			rule("bluetooth, ble", "1E88E5"),
+			rule(
+				"cart, shopping-cart, shopping, shop, gamepass, game pass, product, dev product, developer product, monetization, purchase, robux, marketplace",
+				"009688"
+			),
+			rule("ci", "0288D1"),
+			rule("class, classes, schemas, schema", "EF5350"),
+			rule("cloud-functions, cloudfunctions, firebase-cloud-functions, firebase-cloudfunctions", "BBDEFB"),
+			rule("cluster, clusters", "26A69A"),
+			rule("command, commands, commandline, cmd, cli, clis", "03A9F4"),
+			rule("components, widget, widgets, fragments, component, ecs, entity", "C0CA33"),
+			rule(
+				"cfg, cfgs, conf, confs, config, configs, configuration, configurations, setting, settings, meta-inf, option, options, pref, prefs, preference, preferences, properties, tuning, balance, preset, flag, feature flag",
+				"00ACC1"
+			),
+			rule("connection, connections, integration, integrations, remote, remotes", "00ACC1"),
+			rule("console, xbox, ps4, ps5, switch, game, games", "8BC34A"),
+			rule("constant, constants, const, consts", "607D8B"),
+			rule("container, containers, devcontainer", "0288D1"),
+			rule("content, contents", "00BCD4"),
+			rule("context, contexts", "00897B"),
+			rule("pact, pacts, contract, contracts, contract-testing, contract-test, contract-tests", "448AFF"),
+			rule("controls, provider, providers, handler, handlers", "FFC107"),
+			rule("core, pure, logic, engine, kernel, domain", "1976D2"),
+			rule("coverage, nyc-output, nyc_output, e2e, it, integration-test, integration-tests", "26A69A"),
+			rule("custom, customs", "FF7043"),
+			rule("dal, data-access, data-access-layer", "F44336"),
+			rule("debug, debugger, debugging", "F9A825"),
+			rule("decorator, decorators", "AB47BC"),
+			rule("delta, deltas, changes", "EC407A"),
+			rule("desktop, display", "039BE5"),
+			rule("directive, directives", "F44336"),
+			rule("dist, out, output, outputs, build, builds, release, bin, distribution, built, compiled", "E57373"),
+			rule(
+				"doc, docs, document, documents, documentation, post, posts, article, articles, wiki, news, blog, knowledge, diary, note, notes",
+				"0277BD"
+			),
+			rule("downloads, download, downloader, downloaders", "4CAF50"),
+			rule("dump, dumps", "757575"),
+			rule("element, elements", "AB47BC"),
+			rule("enum, enums", "26A69A"),
+			rule("env, envs, environment, environments, venv", "66BB6A"),
+			rule("error, errors, err, errs, crash, crashes", "EF5350"),
+			rule("demo, demos, example, examples, sample, samples, sample-data", "009688"),
+			rule("export, exports, exported", "FF8A65"),
+			rule("favicon, favicons", "FBC02D"),
+			rule("feature, features, feat, feats", "689F38"),
+			rule("filter, filters", "7E57C2"),
+			rule("flow, workflow, state machine, sequence, cutscene flow", "546E7A"),
+			rule("font, fonts, typeface, typefaces", "FF5252"),
+			rule("form, forms", "9C27B0"),
+			rule(
+				"func, funcs, function, functions, lambda, lambdas, logic, math, maths, calc, calcs, calculation, calculations, composable, composables",
+				"0288D1"
+			),
+			rule("generator, generators, generated, cfn-gen, gen, gens, auto", "EF5350"),
+			rule("guard, guards", "43A047"),
+			rule("helpers, helper", "AFB42B"),
+			rule("home, start, main, landing", "FF5252"),
+			rule("hook, hooks", "7E57C2"),
+			rule(
+				"i18n, internationalization, lang, langs, language, languages, locale, locales, l10n, localization, translation, translate, translations, tx",
+				"5C6BC0"
+			),
+			rule(
+				"images, image, imgs, img, icons, icon, icos, ico, figures, figure, figs, fig, screenshot, screenshots, screengrab, screengrabs, pic, pics, picture, pictures, photo, photos, photograph, photographs, texture, textures, cam, camera, decal, sprite, thumbnail, imagery, ui image",
+				"009688"
+			),
+			rule("import, imports, imported", "AFB42B"),
+			rule("inc, include, includes, partial, partials, inc64", "039BE5"),
+			rule("input, inputs, io, in", "00ACC1"),
+			rule("interceptor, interceptors", "FF9800"),
+			rule("interface, interfaces", "1976D2"),
+			rule("job, jobs", "FFA000"),
+			rule("json, jsons, jsonc, jsonl", "F9A825"),
+			rule("key, keys, token, tokens, jwt, secret, secrets, api key, webhook, secret key", "26A69A"),
+			rule("layout, layouts", "039BE5"),
+			rule(
+				"lib, libs, library, libraries, vendor, vendors, thirdparty, third-party, lib64, external, externals, crates",
+				"C0CA33"
+			),
+			rule("license, licenses", "FF5722"),
+			rule("link, links, tag, collection, binder, binding, attachment point", "7E57C2"),
+			rule("log, logs, logging", "AFB42B"),
+			rule("lua", "42A5F5"),
+			rule("luau", "42A5F5"),
+			rule("mail, mails, email, emails, smtp, mailers", "FF5252"),
+			rule("mappings, mapping", "AFB42B"),
+			rule("markdown, md", "0277BD"),
+			rule(
+				"message, messages, messaging, forum, chat, chats, conversation, conversations, dialog, dialogs, text chat, dialogue, dialog tree, npc dialogue, announcement, broadcast",
+				"FF9800"
+			),
+			rule("meta, metadata", "7CB342"),
+			rule("middleware, middlewares", "5C6BC0"),
+			rule("migrations, migration", "EC407A"),
+			rule("mobile, mobiles, portable, portability, phone, phones", "FF5252"),
+			rule("draft, drafts, mock, mocks, fixture, fixtures, concept, concepts, sketch, sketches", "8D6E63"),
+			rule("organisms, organism", "009688"),
+			rule("other, others, misc, miscellaneous, extra, extras, etc", "FF7043"),
+			rule("package, packages, pkg, pkgs, serverpackages, devpackages, dependencies", "1E88E5"),
+			rule("pdf, pdfs", "EF5350"),
+			rule("pipe, pipes, pipeline, pipelines", "00897B"),
+			rule(
+				"plugin, plugins, mod, mods, modding, extension, extensions, addon, addons, addin, addins, module, modules",
+				"0288D1"
+			),
+			rule("policy, policies", "0288D1"),
+			rule("private", "FF5252"),
+			rule("project, projects, proj, projs", "1E88E5"),
+			rule("prompt, prompts", "5C6BC0"),
+			rule("public, www, wwwroot, web, website, websites, site, browser, browsers, proxy", "039BE5"),
+			rule("queue, queues, bull, mq", "039BE5"),
+			rule("repository, repositories, repo, repos", "43A047"),
+			rule("resolver, resolvers", "43A047"),
+			rule("review, reviews, revisal, revisals, reviewed, preview, previews", "2196F3"),
+			rule("routes, router, routers, navigation, navigations, routing", "43A047"),
+			rule("rule, rules, validation, validations, validator, validators", "EF5350"),
+			rule("sandbox, sandboxes, playground, playgrounds", "1E88E5"),
+			rule("script, scripts, scripting, xtask", "546E7A"),
+			rule(
+				"auth, authentication, secure, security, cert, certs, certificate, certificates, ssl, cipher, cypher, tls",
+				"F9A825"
+			),
+			rule("seeds, seeders, seed, seeding", "43A047"),
+			rule("serverless", "EF5350"),
+			rule("simulations, simulation, sim, sims", "AB47BC"),
+			rule("skill, skills", "FF8F00"),
+			rule("snippet, snippets", "FF9800"),
+			rule("src, srcs, source, sources, code", "4CAF50"),
+			rule("stack, stacks", "FFA726"),
+			rule("store, stores", "FF7043"),
+			rule("svg, svgs, vector, vectors", "FFB300"),
+			rule("syntax, syntaxes, spellcheck, spellcheckers", "EF5350"),
+			rule("target", "546E7A"),
+			rule("tasks, tickets, task, quest, mission, objective, challenge, achievement, daily, reward", "5C6BC0"),
+			rule("template, templates", "8D6E63"),
+			rule("themes, theme, color, colors, colour, colours, design, designs, palette, palettes", "1E88E5"),
+			rule("toc, table-of-contents", "2196F3"),
+			rule("trash", "F44336"),
+			rule("trigger, triggers, hitbox, collider, collision, touch, detector, sensor, proximity", "FFC107"),
+			rule("update, updates, upgrade, upgrades", "43A047"),
+			rule("uploads, upload", "FF7043"),
+			rule("util, utils, utility, utilities", "7CB342"),
+			rule("vid, vids, video, videos, movie, movies, media", "FF9800"),
+			rule("view, views, screen, screens, page, pages, public_html, html, menu screen", "FF7043"),
+			rule("vm, vms", "039BE5"),
+			rule(
+				"shared, common, replicated, dev package, index, node module, knit, framework, system, manager",
+				"AB47BC"
+			),
+			rule(
+				"db, data, database, databases, sql, storage, datastore, data store, memory store, leaderboard, persistence, state, reducer, atom, stat, save, leaderstat, value, profile, team, attribute, type, definition",
+				"FFCA28"
+			),
+			rule(
+				"aud, auds, audio, audios, music, song, songs, sound, sounds, voice, voices, recordings, playlist, playlists, footstep, voiceline, voice line, sound service, jingle, stinger, sfx, soundtrack, ambience, ambient, bgm, ost, noise, sound group",
+				"EF5350"
+			),
+			rule("event, events, network, net, bindable, signal, packet, remote event, remote function", "FBC02D"),
+			rule(
+				"presentation, gui, ui, ux, hud, menu, modal, button, panel, popup, overlay, notification, screen gui",
+				"AB47BC"
+			),
+			rule(
+				"global, stage, round, arena map, place, map, world, level, terrain, lobby, zone, area, region, island, building, scenery, spawn, arena, biome, workspace, checkpoint, obby, road, nature, landscape",
+				"5C6BC0"
+			),
+			rule(
+				"bot, bots, robot, robots, agent, agents, accessory, hat, clothing, outfit, cosmetic, skin, face, body, bundle, character, npc, enemy, mob, rig, avatar, pet, boss, player, humanoid, creature, morph",
+				"FF5252"
+			),
+			rule(
+				"tools, toolkit, toolkits, toolbox, toolboxes, tooling, devtools, kit, kits, tool, weapon, gun, sword, gear, item, inventory, equipment, ability, starter gear, starter pack, backpack",
+				"1E88E5"
+			),
+			rule(
+				"anim, anims, animation, animations, animated, motion, motions, transition, transitions, easing, easings, emote, animator, pose, keyframe, cutscene, tween",
+				"EC407A"
+			),
+			rule(
+				"glsl, hlsl, shader, shaders, weather, atmosphere, cloud, fog, rain, snow, post effect, effect, vfx, fx, particle, beam, trail, explosion, smoke, fire, emitter, glow, lighting, sky, post processing",
+				"AB47BC"
+			),
+			rule(
+				"resource, resources, res, asset, assets, static, report, reports, vehicle, car, boat, plane, building block, kit piece, model, prop, mesh, part, object, decoration, deco, furniture, prefab",
+				"FBC02D"
+			),
 		},
 	},
 	{

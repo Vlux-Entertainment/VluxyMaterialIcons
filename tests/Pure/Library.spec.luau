@@ -65,7 +65,7 @@ return {
 		})
 
 		expect.equal((Library.Match(library, "Scripts") :: any).Hex, "112233")
-		expect.equal((Library.Match(library, "Props") :: any).Hex, "F29B61")
+		expect.equal((Library.Match(library, "Props") :: any).Hex, "FBC02D")
 		expect.equal(Library.Match(library, "Nothing"), nil)
 	end,
 
