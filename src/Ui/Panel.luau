@@ -9,6 +9,7 @@
 	@class Panel
 ]=]
 
+local ColorWheel = require("./ColorWheel")
 local FolderTint = require("../Services/FolderTint")
 local Hex = require("../Pure/Hex")
 local Library = require("../Pure/Library")
@@ -349,6 +350,7 @@ type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: (
 ]]
 local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, query: () -> string): any
 	local open = vide.source(false)
+	local picking = vide.source(false)
 
 	--[[ Edits one field of this rule, when the list can be edited. ]]
 	local function change(patch: { [string]: any })
@@ -460,11 +462,18 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			padding(6, 4),
 			list(4),
 			strip({
-				create("Frame")({
+				create("TextButton")({
 					Size = UDim2.fromOffset(24, 24),
 					BackgroundColor3 = swatch,
+					Text = "",
 					LayoutOrder = nextOrder(),
+					Activated = function()
+						picking(not picking())
+					end,
 					corner(4),
+					stroke(function()
+						return if picking() then ACCENT else STROKE
+					end),
 				}),
 				field(
 					function()
@@ -547,6 +556,13 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					end
 				),
 			}),
+			vide.show(picking, function()
+				return ColorWheel(function()
+					return rule().Hex
+				end, function(hex)
+					change({ Hex = hex })
+				end, nextOrder())
+			end),
 		}),
 	})
 end
