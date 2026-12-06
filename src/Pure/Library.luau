@@ -211,6 +211,21 @@ end
 
 --[=[
 	@param library Library
+	@param name string -- a custom theme's name
+	@return boolean -- whether a teammate already shares a theme by that name in the place
+]=]
+function Library.PlaceTaken(library: Library, name: string): boolean
+	for _, theme in library.Place or {} :: { Themes.Theme } do
+		if theme.Name == name .. PLACE_SUFFIX and theme.Owner ~= library.Me then
+			return true
+		end
+	end
+
+	return false
+end
+
+--[=[
+	@param library Library
 	@return { string } -- every theme name, built-in ones first
 ]=]
 function Library.Names(library: Library): { string }

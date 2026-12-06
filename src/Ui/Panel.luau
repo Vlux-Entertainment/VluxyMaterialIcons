@@ -1187,9 +1187,48 @@ local function Panel(
 		end
 	end
 
+	--[[
+		Gives a custom theme a name no teammate shares in the place, renaming it first when needed, so
+		the place never holds two themes of one name.
+		@return string -- the theme's name, new or not
+	]]
+	local function claimName(name: string): string
+		if not Library.PlaceTaken(current(), name) then
+			return name
+		end
+
+		local taken = names()
+
+		for _, theme in store.Place() do
+			table.insert(taken, (string.gsub(theme.Name, " %(place%)$", "")))
+		end
+
+		local new = Lists.UniqueName(taken, name)
+		local updated = {}
+
+		for _, theme in store.Custom() do
+			table.insert(updated, if theme.Name == name then { Name = new, Rules = theme.Rules } else theme)
+		end
+
+		store.Custom(updated)
+
+		if store.Active() == name then
+			store.Active(new)
+		end
+
+		Store.Save(store)
+		say(`Renamed to "{new}": a teammate shares "{name}"`)
+
+		return new
+	end
+
 	--[[ Shares one custom theme with the place, or stops sharing it. ]]
 	local function toggleShare(name: string)
 		local wasShared = shared()[name]
+
+		if not wasShared then
+			name = claimName(name)
+		end
 
 		writeShared(name, not wasShared)
 		say(if wasShared then "No longer shared" else "Shared with this place")
@@ -1230,6 +1269,7 @@ local function Panel(
 		local _, readOnly = Library.Find(current(), name)
 
 		if not readOnly and not shared()[name] then
+			name = claimName(name)
 			writeShared(name, true) -- teammates can only see and reapply what the place holds
 		end
 
@@ -1258,7 +1298,7 @@ local function Panel(
 			taken = taken or string.lower(shown) == string.lower(new)
 		end
 
-		if new == "" or new == old or taken or string.find(new, "%(place%)$") then
+		if new == "" or new == old or taken or Library.PlaceTaken(current(), new) or string.find(new, "%(place%)$") then
 			return
 		end
 

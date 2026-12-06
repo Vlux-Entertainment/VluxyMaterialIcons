@@ -149,4 +149,16 @@ return {
 		expect.equal(string.find(names, "My theme (place)", 1, true) ~= nil, true)
 		expect.equal(Library.Kind(library, "My theme (place)"), "Place")
 	end,
+
+	["a name a teammate shares in the place is taken"] = function(expect)
+		local library = Library.Load(nil)
+		library.Me = 1
+		library.Place = Library.LoadPlace({
+			Themes = { { Name = "Theirs", Rules = {}, Owner = 2 }, { Name = "Ours", Rules = {}, Owner = 1 } },
+		})
+
+		expect.equal(Library.PlaceTaken(library, "Theirs"), true)
+		expect.equal(Library.PlaceTaken(library, "Ours"), false)
+		expect.equal(Library.PlaceTaken(library, "Free"), false)
+	end,
 }
