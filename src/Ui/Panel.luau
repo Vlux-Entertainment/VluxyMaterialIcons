@@ -25,6 +25,7 @@ local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
+local RunService = game:GetService("RunService")
 
 local BACKGROUND = Style.Background
 local CARD = Style.Card
@@ -37,11 +38,13 @@ local SUBTLE = Style.Subtle
 local ACCENT = Style.Accent
 local DANGER = Style.Danger
 local ROW_HEIGHT = Style.Height.Action
-local ROW_GAP = 0
-local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
-local ROW_BUTTONS = 88
-local HEADER_HEIGHT = 34
+local BUTTON = 28
+local BUTTON_GAP = Style.Space.S
+local BUTTON_INSET = 6
+local SWATCH = 20
+local TEXT_X = Style.Space.M + SWATCH + Style.Space.M
+local HEADER_HEIGHT = Style.Space.L + BUTTON + Style.Space.S
 local SEARCH_AFTER = 8
 local SHOWN_NAMES: { [string]: string } =
 	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
@@ -92,16 +95,48 @@ local function stroke(color: any?): any
 end
 
 --[[
+	@param visible (() -> boolean)? -- always shown when nil
 	@return Frame -- a 1 px divider line along the bottom of its parent
 ]]
-local function divider(): any
+local function divider(visible: (() -> boolean)?): any
 	return create("Frame")({
 		Size = UDim2.new(1, 0, 0, 1),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Style.Divider,
 		BorderSizePixel = 0,
+		Visible = visible or true,
 	})
+end
+
+--[[
+	@param children { any }
+	@return Frame -- a section header's title line: Space.L above it, Space.S between it and the divider
+]]
+local function titleLine(children: { any }): any
+	return create("Frame")({
+		Size = UDim2.new(1, 0, 0, BUTTON),
+		Position = UDim2.fromOffset(0, Style.Space.L),
+		BackgroundTransparency = 1,
+		table.unpack(children),
+	})
+end
+
+--[[
+	@param shown { () -> boolean } -- whether each button of a row shows, rightmost first
+	@param index number
+	@return number -- button `index`'s distance from the right edge, packed past the visible ones before it
+]]
+local function packedX(shown: { () -> boolean }, index: number): number
+	local x = BUTTON_INSET
+
+	for at = 1, index - 1 do
+		if shown[at]() then
+			x += BUTTON + BUTTON_GAP
+		end
+	end
+
+	return x
 end
 
 --[[
@@ -202,7 +237,7 @@ local function field(
 		LayoutOrder = nextOrder(),
 		Hint.On(hint or ""),
 		corner(Style.Radius.S),
-		stroke(),
+		stroke(Style.InputStroke),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
 
@@ -240,38 +275,46 @@ end
 
 --[[
 	@param icon string -- an Icons name
-	@param x number -- distance from the right edge
-	@param color any -- Color3 or a source of one
+	@param x number | () -> number -- distance from the right edge
 	@param visible any -- boolean or a source of one
 	@param activated () -> ()
 	@param hint (string | () -> string)? -- shown on hover
 	@param iconColor any? -- Color3 or a source of one; the text colour when nil
-	@param size number? -- the square's side; 32 when nil, with a 16 px icon when given
-	@return TextButton -- a square button on the right of a list row; Delete asks for a second click
+	@return TextButton -- a clear square button on the right of a row, filled on hover; Delete asks for a second click
 ]]
 local function rowButton(
 	icon: string,
-	x: number,
-	color: any,
+	x: number | () -> number,
 	visible: any,
 	activated: () -> (),
 	hint: any?,
-	iconColor: any?,
-	rotation: number?,
-	size: number?
+	iconColor: any?
 ): any
 	local armed = vide.source(false)
+	local hovered = vide.source(false)
 	local confirm = icon == "Delete"
 
 	return create("TextButton")({
-		Size = UDim2.fromOffset(size or Style.Height.Action, size or Style.Height.Action),
+		Size = UDim2.fromOffset(BUTTON, BUTTON),
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -x, 0.5, 0),
-		BackgroundColor3 = function()
-			return if armed() then DANGER elseif type(color) == "function" then color() else color
+		Position = function()
+			return UDim2.new(1, -(if type(x) == "function" then x() else x), 0.5, 0)
 		end,
+		BackgroundColor3 = function()
+			return if armed() then DANGER else Style.InputStroke
+		end,
+		BackgroundTransparency = function()
+			return if armed() or hovered() then 0 else 1
+		end,
+		AutoButtonColor = false,
 		Text = "",
 		Visible = visible,
+		MouseEnter = function()
+			hovered(true)
+		end,
+		MouseLeave = function()
+			hovered(false)
+		end,
 		Activated = function()
 			if not confirm or armed() then
 				armed(false)
@@ -284,11 +327,10 @@ local function rowButton(
 		corner(Style.Radius.M),
 		Hint.On(hint or (if confirm then "Delete (click twice)" else icon)),
 		Icon(icon, {
-			Size = if size then UDim2.fromOffset(16, 16) else nil,
+			Size = UDim2.fromOffset(16, 16),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			ImageColor3 = iconColor or TEXT,
-			Rotation = rotation or 0,
 		}),
 	})
 end
@@ -296,16 +338,15 @@ end
 --[[
 	@param color () -> Color3
 	@param icon () -> string? -- an image asset id
-	@param size number? -- the square's side; 32 when nil
-	@return Frame -- the square at the left of a list row, centred: the tint, with the icon over it
+	@return Frame -- the swatch at the left of a list row, centred: the tint, with the icon over it
 ]]
-local function preview(color: () -> Color3, icon: () -> string?, size: number?): any
+local function preview(color: () -> Color3, icon: () -> string?): any
 	return create("Frame")({
-		Size = UDim2.fromOffset(size or 32, size or 32),
+		Size = UDim2.fromOffset(SWATCH, SWATCH),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, Style.Space.M, 0.5, 0),
 		BackgroundColor3 = color,
-		corner(if size then Style.Radius.S else Style.Radius.M),
+		corner(Style.Radius.S),
 		create("ImageLabel")({
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -336,7 +377,7 @@ local function searchBox(query: any, placeholder: string?): any
 		ClearTextOnFocus = false,
 		LayoutOrder = nextOrder(),
 		corner(Style.Radius.S),
-		stroke(),
+		stroke(Style.InputStroke),
 		create("UIPadding")({ PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, Style.Space.M) }),
 		Icon("Search", {
 			Size = UDim2.fromOffset(16, 16),
@@ -412,13 +453,11 @@ local function fieldLabel(text: string): any
 		Size = UDim2.fromOffset(48, Style.Height.Inline),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextColor3 = TEXT,
-		TextTransparency = 0.25,
+		TextColor3 = SUBTLE,
 		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = nextOrder(),
-		create("UIPadding")({ PaddingLeft = UDim.new(0, 2) }),
 	})
 end
 
@@ -442,7 +481,7 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 		BackgroundColor3 = FIELD,
 		LayoutOrder = nextOrder(),
 		corner(Style.Radius.S),
-		stroke(),
+		stroke(Style.InputStroke),
 		list(0),
 		Hint.On("Folder and model names this rule matches"),
 		create("Frame")({
@@ -501,16 +540,16 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 			end),
 			create("TextBox")({
 				Size = UDim2.fromOffset(120, Style.Height.Inline),
-				BackgroundColor3 = BACKGROUND,
+				BackgroundTransparency = 1,
 				Text = "",
 				PlaceholderText = "+ add name",
-				PlaceholderColor3 = MUTED,
+				PlaceholderColor3 = SUBTLE,
 				TextColor3 = TEXT,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSans,
+				TextXAlignment = Enum.TextXAlignment.Left,
 				ClearTextOnFocus = false,
 				LayoutOrder = 100000,
-				corner(Style.Height.Inline / 2),
 				vide.action(function(box: Instance)
 					local input = box :: TextBox
 
@@ -590,21 +629,31 @@ local function gridCell(selected: () -> boolean, props: { [any]: any }): any
 				return
 			end
 
-			-- after layout, scroll the list just enough to show the selected cell
-			task.defer(function()
-				local scroller = cell:FindFirstAncestorWhichIsA("ScrollingFrame")
+			-- once layout and the canvas have settled (10 frames at most), scroll just enough to show the cell
+			task.spawn(function()
+				for _ = 1, 10 do
+					RunService.Heartbeat:Wait()
 
-				if not scroller then
+					local scroller = cell:FindFirstAncestorWhichIsA("ScrollingFrame")
+
+					if not scroller or cell.AbsolutePosition == Vector2.zero then
+						continue
+					end
+
+					local top = cell.AbsolutePosition.Y - scroller.AbsolutePosition.Y
+					local bottom = top + cell.AbsoluteSize.Y - scroller.AbsoluteWindowSize.Y
+
+					if scroller.AbsoluteCanvasSize.Y < scroller.CanvasPosition.Y + top + cell.AbsoluteSize.Y then
+						continue
+					end
+
+					if bottom > 0 then
+						scroller.CanvasPosition += Vector2.new(0, bottom + Style.Space.M)
+					elseif top < 0 then
+						scroller.CanvasPosition += Vector2.new(0, top - Style.Space.M)
+					end
+
 					return
-				end
-
-				local top = cell.AbsolutePosition.Y - scroller.AbsolutePosition.Y
-				local bottom = top + cell.AbsoluteSize.Y - scroller.AbsoluteWindowSize.Y
-
-				if bottom > 0 then
-					scroller.CanvasPosition += Vector2.new(0, bottom + Style.Space.M)
-				elseif top < 0 then
-					scroller.CanvasPosition += Vector2.new(0, top - Style.Space.M)
 				end
 			end)
 		end)
@@ -756,6 +805,16 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		return editor.Editable() and (hovered() or open())
 	end
 
+	local buttonSlots = {
+		buttonsShown,
+		function()
+			return buttonsShown() and index < #editor.Rules()
+		end,
+		function()
+			return buttonsShown() and index > 1
+		end,
+	}
+
 	--[[ Edits one field of this rule, when the list can be edited. ]]
 	local function change(patch: { [string]: any })
 		if not editor.Editable() then
@@ -858,27 +917,20 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			end),
 			preview(swatch, function()
 				return rule().Icon
-			end, 22),
-			create("Frame")({
-				Size = UDim2.new(1, 0, 0, 1),
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.fromScale(0, 1),
-				BackgroundColor3 = Style.Divider,
-				BorderSizePixel = 0,
-				Visible = function()
-					return not open()
-				end,
-			}),
+			end),
+			divider(function()
+				return not open()
+			end),
 			create("TextLabel")({
 				Size = function()
 					local reserve = if buttonsShown()
-						then ROW_BUTTONS
+						then packedX(buttonSlots, 4)
 						elseif detail() ~= "" then tagWidth() + Style.Space.M * 2
 						else Style.Space.M
 
-					return UDim2.new(1, -(36 + reserve), 0, ROW_HEIGHT)
+					return UDim2.new(1, -(TEXT_X + reserve), 0, ROW_HEIGHT)
 				end,
-				Position = UDim2.fromOffset(36, 0),
+				Position = UDim2.fromOffset(TEXT_X, 0),
 				BackgroundTransparency = 1,
 				RichText = true,
 				Text = function()
@@ -916,21 +968,31 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					tagWidth(tag.AbsoluteSize.X)
 				end),
 			}),
-			rowButton("Delete", 3, CARD, function()
-				return editor.Editable() and (hovered() or open())
-			end, function()
+			rowButton("Delete", BUTTON_INSET, buttonSlots[1], function()
 				shift(0)
-			end, nil, nil, nil, 26),
-			rowButton("ArrowDown", 31, CARD, function()
-				return editor.Editable() and (hovered() or open()) and index < #editor.Rules()
-			end, function()
-				shift(1)
-			end, "Move down", nil, nil, 26),
-			rowButton("ArrowUp", 59, CARD, function()
-				return editor.Editable() and (hovered() or open()) and index > 1
-			end, function()
-				shift(-1)
-			end, "Move up: higher rules win", nil, nil, 26),
+			end),
+			rowButton(
+				"ArrowDown",
+				function()
+					return packedX(buttonSlots, 2)
+				end,
+				buttonSlots[2],
+				function()
+					shift(1)
+				end,
+				"Move down"
+			),
+			rowButton(
+				"ArrowUp",
+				function()
+					return packedX(buttonSlots, 3)
+				end,
+				buttonSlots[3],
+				function()
+					shift(-1)
+				end,
+				"Move up: higher rules win"
+			),
 		}),
 		vide.show(function()
 			return open() and editor.Editable()
@@ -954,7 +1016,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						end,
 						corner(Style.Radius.S),
 						stroke(function()
-							return if pickingIcon() then ACCENT else STROKE
+							return if pickingIcon() then ACCENT else Style.InputStroke
 						end),
 						Hint.On(function()
 							return if rule().Icon
@@ -995,7 +1057,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						Hint.On("Pick a colour"),
 						corner(Style.Radius.S),
 						stroke(function()
-							return if picking() then ACCENT else STROKE
+							return if picking() then ACCENT else Style.InputStroke
 						end),
 					}),
 					field(
@@ -1029,6 +1091,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					}),
 				}),
 				Controls.Dropdown({
+					Label = "Match",
+					LabelWidth = 48,
 					Hint = "How names match: whole words, part of the name, start, end or the exact name",
 					Value = function(mode: string?): string?
 						if mode then
@@ -1111,7 +1175,7 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 	local function top(slot: number): number
 		local at = openSlot()
 
-		return slot * ROW_STEP + if at and slot > at then openExtra() else 0
+		return slot * ROW_HEIGHT + if at and slot > at then openExtra() else 0
 	end
 
 	--[[ @return { number } -- the rules on screen plus a few each side; only these are built ]]
@@ -1119,11 +1183,11 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 		local hits = matching()
 		local at = openSlot()
 		local function slotAt(y: number): number
-			if at and y > top(at) + ROW_STEP then
+			if at and y > top(at) + ROW_HEIGHT then
 				y -= openExtra()
 			end
 
-			return math.floor(y / ROW_STEP)
+			return math.floor(y / ROW_HEIGHT)
 		end
 		local first = math.max(slotAt(viewTop()) - ROW_PADDING, 0)
 		local last = math.min(slotAt(viewTop() + viewHeight()) + ROW_PADDING, #hits - 1)
@@ -1151,6 +1215,10 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 				return total() > SEARCH_AFTER
 			end,
 			create("UIListLayout")({}),
+			create("UIPadding")({
+				PaddingLeft = UDim.new(0, Style.Space.M),
+				PaddingRight = UDim.new(0, Style.Space.M),
+			}),
 			Hint.On("Search names, or type a folder name to find its rule"),
 			searchBox(query, "Search or type a folder name"),
 		}),
@@ -1161,7 +1229,7 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 			Size = function()
 				local count = #matching()
 
-				return UDim2.new(1, 0, 0, if count == 0 then 0 else top(count) - ROW_GAP)
+				return UDim2.new(1, 0, 0, if count == 0 then 0 else top(count))
 			end,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
@@ -1538,11 +1606,6 @@ local function Panel(
 		end
 	end
 
-	--[[ @return number -- the height of the message at the bottom, when it shows ]]
-	local function footerHeight(): number
-		return if toast() ~= "" then Style.Height.Inline + Style.Space.M else 0
-	end
-
 	--[[
 		@param name () -> string
 		@param index number
@@ -1587,10 +1650,23 @@ local function Panel(
 			return applied() and not changed()
 		end
 
-		--[[ @return number -- how many icon buttons the row shows, so Apply sits left of them ]]
-		local function buttons(): number
-			return if none() then 0 elseif readOnly() then 1 else 2
+		--[[ @return boolean -- whether delete and share show: on the picked or hovered custom theme ]]
+		local function editable(): boolean
+			return active() and not readOnly()
 		end
+
+		--[[ @return boolean -- whether Copy shows: on the picked or hovered read-only theme ]]
+		local function copyable(): boolean
+			return active() and readOnly() and not none()
+		end
+
+		local buttonSlots = {
+			function()
+				return editable() or copyable()
+			end,
+			editable,
+		}
+		local applyHovered = vide.source(false)
 
 		return create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
@@ -1624,7 +1700,7 @@ local function Panel(
 			}),
 			divider(),
 			Icon("Close", {
-				Size = UDim2.fromOffset(20, 20),
+				Size = UDim2.fromOffset(SWATCH, SWATCH),
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, Style.Space.M, 0.5, 0),
 				ImageColor3 = MUTED,
@@ -1640,10 +1716,10 @@ local function Panel(
 				local rule = first()
 
 				return if rule then rule.Icon else nil
-			end, 20),
+			end),
 			create("TextBox")({
 				Size = UDim2.new(1, -200, 0, 20),
-				Position = UDim2.fromOffset(36, 2),
+				Position = UDim2.fromOffset(TEXT_X, 2),
 				BackgroundTransparency = 1,
 				Visible = function()
 					return on() and not readOnly()
@@ -1667,7 +1743,7 @@ local function Panel(
 			create("TextLabel")({
 				Size = UDim2.new(1, -200, 0, 20),
 				Position = function()
-					return UDim2.fromOffset(36, if none() then 10 else 2)
+					return UDim2.fromOffset(TEXT_X, if none() then 10 else 2)
 				end,
 				BackgroundTransparency = 1,
 				Visible = function()
@@ -1692,7 +1768,7 @@ local function Panel(
 			}),
 			create("TextLabel")({
 				Size = UDim2.new(1, -200, 0, 16),
-				Position = UDim2.fromOffset(36, 21),
+				Position = UDim2.fromOffset(TEXT_X, 21),
 				BackgroundTransparency = 1,
 				Visible = function()
 					return not none()
@@ -1718,45 +1794,57 @@ local function Panel(
 				Font = Enum.Font.BuilderSans,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
-			rowButton("Delete", 4, CARD, function()
-				return active() and not readOnly()
-			end, function()
+			rowButton("Delete", BUTTON_INSET, editable, function()
 				deleteCustom(name())
 			end, function()
 				return if shared()[name()]
 					then "Delete (click twice). Also stops sharing it"
 					else "Delete (click twice)"
 			end),
-			rowButton("Share", 40, CARD, function()
-				return active() and not readOnly()
-			end, function()
-				toggleShare(name())
-			end, function()
-				return if shared()[name()] then "Shared with this place (click to stop)" else "Share with this place"
-			end, function()
-				return if shared()[name()] then ACCENT else TEXT
-			end),
-			rowButton("Copy", 4, CARD, function()
-				return active() and readOnly() and not none()
-			end, function()
+			rowButton(
+				"Share",
+				function()
+					return packedX(buttonSlots, 2)
+				end,
+				editable,
+				function()
+					toggleShare(name())
+				end,
+				function()
+					return if shared()[name()]
+						then "Shared with this place (click to stop)"
+						else "Share with this place"
+				end,
+				function()
+					return if shared()[name()] then ACCENT else TEXT
+				end
+			),
+			rowButton("Copy", BUTTON_INSET, copyable, function()
 				pick(name())
 				makeCustom(true)
 			end, "Copy to edit"),
 			create("TextButton")({
-				Size = UDim2.fromOffset(72, Style.Height.Action),
+				Size = UDim2.fromOffset(72, Style.Height.Inline),
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = function()
-					return UDim2.new(1, -4 - 36 * buttons(), 0.5, 0)
+					return UDim2.new(1, -packedX(buttonSlots, 3), 0.5, 0)
 				end,
 				Visible = on,
 				BackgroundColor3 = function()
-					return if quiet() then CARD else ACCENT
+					return if quiet() then CARD elseif applyHovered() then ACCENT else Style.AccentStrong
 				end,
+				AutoButtonColor = false,
 				Text = function()
 					return if applied() then "Reapply" else "Apply"
 				end,
 				TextColor3 = function()
-					return if quiet() then ACCENT else TEXT
+					return if quiet() then ACCENT else Color3.new(1, 1, 1)
+				end,
+				MouseEnter = function()
+					applyHovered(true)
+				end,
+				MouseLeave = function()
+					applyHovered(false)
 				end,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansBold,
@@ -1767,7 +1855,11 @@ local function Panel(
 						else "Style every folder and model now, including ones added or renamed since the last Apply"
 				end),
 				corner(Style.Radius.M),
-				stroke(ACCENT),
+				create("UIStroke")({
+					Color = ACCENT,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					Enabled = quiet,
+				}),
 			}),
 		})
 	end
@@ -1796,6 +1888,26 @@ local function Panel(
 				corner(Style.Radius.L),
 				stroke(),
 				list(0),
+				create("Frame")({
+					Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
+					BackgroundTransparency = 1,
+					LayoutOrder = 0,
+					Visible = settingsOpen,
+					divider(),
+					create("Frame")({
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						padding(Style.Space.M, 0),
+						Controls.Toggle({
+							Label = "Style inside packages",
+							Hint = "Off skips Wally Packages, _Index and Roblox packages",
+							Value = store.Packages,
+							Changed = function()
+								Store.Save(store)
+							end,
+						}),
+					}),
+				}),
 				vide.indexes(names, function(name: () -> string, index: number)
 					return themeRow(name, index, query)
 				end),
@@ -1811,55 +1923,31 @@ local function Panel(
 			BorderSizePixel = 0,
 			padding(Style.Space.M, 0),
 			divider(),
-			create("TextLabel")({
-				Size = UDim2.new(1, -80, 1, 0),
-				BackgroundTransparency = 1,
-				Text = "Themes",
-				TextColor3 = TEXT,
-				TextSize = Style.Size.Title,
-				Font = Enum.Font.BuilderSansBold,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			}),
-			rowButton("Add", 36, FIELD, true, function()
-				makeCustom(false)
-			end, "New empty theme (to build on one, Copy it instead)"),
-			rowButton(
-				"Settings",
-				0,
-				function()
-					return if settingsOpen() then HEADER else FIELD
-				end,
-				true,
-				function()
-					settingsOpen(not settingsOpen())
-				end,
-				"Settings",
-				function()
-					return if settingsOpen() then ACCENT else TEXT
-				end
-			),
-		})
-	end
-
-	--[[ @return Frame -- the settings, folded under the top bar ]]
-	local function settings(): any
-		return create("Frame")({
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = CARD,
-			LayoutOrder = nextOrder(),
-			Visible = settingsOpen,
-			corner(Style.Radius.L),
-			stroke(),
-			padding(Style.Space.M, Style.Space.S),
-			list(0),
-			Controls.Toggle({
-				Label = "Style inside packages",
-				Hint = "Off skips Wally Packages, _Index and Roblox packages",
-				Value = store.Packages,
-				Changed = function()
-					Store.Save(store)
-				end,
+			titleLine({
+				create("TextLabel")({
+					Size = UDim2.new(1, -80, 1, 0),
+					BackgroundTransparency = 1,
+					Text = "Themes",
+					TextColor3 = TEXT,
+					TextSize = Style.Size.Title,
+					Font = Enum.Font.BuilderSansBold,
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+				rowButton("Add", BUTTON_INSET + BUTTON + BUTTON_GAP, true, function()
+					makeCustom(false)
+				end, "New empty theme (to build on one, Copy it instead)"),
+				rowButton(
+					"Settings",
+					BUTTON_INSET,
+					true,
+					function()
+						settingsOpen(not settingsOpen())
+					end,
+					"Settings",
+					function()
+						return if settingsOpen() then ACCENT else TEXT
+					end
+				),
 			}),
 		})
 	end
@@ -1871,17 +1959,17 @@ local function Panel(
 
 	--[[ @return number -- the theme area's height: its content, capped so the rules always get room ]]
 	local function topHeight(): number
-		return math.min(topContent() + Style.Space.L, math.max(rootHeight() * 0.42, 140))
+		return math.min(topContent() + Style.Space.M * 2, math.max(rootHeight() * 0.42, 140))
 	end
 
-	--[[ @return number -- where the rules header starts: under the top bar, the themes and a gap ]]
+	--[[ @return number -- where the rules header starts: under the top bar and the themes ]]
 	local function rulesTop(): number
-		return HEADER_HEIGHT + topHeight() + Style.Space.L
+		return HEADER_HEIGHT + topHeight()
 	end
 
 	--[[ @return number -- where the rules scroller starts: under the rules header ]]
 	local function listTop(): number
-		return rulesTop() + headHeight() + Style.Space.S
+		return rulesTop() + headHeight()
 	end
 
 	--[[
@@ -1923,32 +2011,34 @@ local function Panel(
 				BackgroundTransparency = 1,
 				LayoutOrder = 1,
 				divider(),
-				create("TextLabel")({
-					Size = UDim2.new(1, -24, 1, 0),
-					BackgroundTransparency = 1,
-					RichText = true,
-					Text = function()
-						local theme = activeTheme()
+				titleLine({
+					create("TextLabel")({
+						Size = UDim2.new(1, -24, 1, 0),
+						BackgroundTransparency = 1,
+						RichText = true,
+						Text = function()
+							local theme = activeTheme()
 
-						return if theme
-							then `Rules <font color="#{SUBTLE:ToHex()}">· {escape(displayName(theme.Name))}</font>`
-							else "Rules"
-					end,
-					TextColor3 = TEXT,
-					TextSize = Style.Size.Title,
-					Font = Enum.Font.BuilderSansBold,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-				}),
-				Icon("Lock", {
-					Size = UDim2.fromOffset(16, 16),
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.fromScale(1, 0.5),
-					ImageColor3 = MUTED,
-					Visible = function()
-						return not customOn()
-					end,
-					Hint.On("Read-only. Copy the theme to edit it."),
+							return if theme
+								then `Rules <font color="#{SUBTLE:ToHex()}">· {escape(displayName(theme.Name))}</font>`
+								else "Rules"
+						end,
+						TextColor3 = TEXT,
+						TextSize = Style.Size.Title,
+						Font = Enum.Font.BuilderSansBold,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
+					}),
+					Icon("Lock", {
+						Size = UDim2.fromOffset(16, 16),
+						AnchorPoint = Vector2.new(1, 0.5),
+						Position = UDim2.fromScale(1, 0.5),
+						ImageColor3 = MUTED,
+						Visible = function()
+							return not customOn()
+						end,
+						Hint.On("Read-only. Copy the theme to edit it."),
+					}),
 				}),
 			}),
 			create("TextButton")({
@@ -2018,7 +2108,6 @@ local function Panel(
 					SortOrder = Enum.SortOrder.LayoutOrder,
 					measured(topContent),
 				}),
-				settings(),
 				table.unpack(themeList()),
 			}),
 			rulesHeader({ search }),
@@ -2027,7 +2116,7 @@ local function Panel(
 					scroller = instance :: ScrollingFrame
 				end),
 				Size = function()
-					return UDim2.new(1, 0, 1, -listTop() - footerHeight())
+					return UDim2.new(1, 0, 1, -listTop())
 				end,
 				Position = function()
 					return UDim2.fromOffset(0, listTop())
@@ -2038,7 +2127,14 @@ local function Panel(
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
 				ScrollBarThickness = 4,
 				ScrollBarImageColor3 = Style.ScrollBar,
-				padding(Style.Space.M, Style.Space.M),
+				create("UIPadding")({
+					PaddingLeft = UDim.new(0, Style.Space.M),
+					PaddingRight = UDim.new(0, Style.Space.M),
+					PaddingTop = UDim.new(0, Style.Space.M),
+					PaddingBottom = function()
+						return UDim.new(0, if toast() ~= "" then Style.Height.Inline + Style.Space.M else Style.Space.M)
+					end,
+				}),
 				list(Style.Space.S),
 				table.unpack(listParts),
 			}),

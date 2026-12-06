@@ -2,7 +2,7 @@
 --# selene: allow(mixed_table)
 
 --[=[
-	The panel's input controls: a switch, a slider and a dropdown. Each takes a label and a vide
+	The panel's input controls: a switch and a dropdown. Each takes a label and a vide
 	source, shows the source's value and writes to it, then calls `Changed` so the caller can save.
 
 	@class Controls
@@ -37,21 +37,12 @@ local function title(text: string, width: UDim): any
 		Size = UDim2.new(width, UDim.new(1, 0)),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextColor3 = Style.Text,
-		TextTransparency = 0.25,
+		TextColor3 = Style.Subtle,
 		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-end
-
---[[
-	@param input InputObject
-	@return boolean -- whether it is a left click or a touch
-]]
-local function isPress(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
 --[=[
@@ -110,137 +101,6 @@ function Controls.Toggle(props: ToggleProps): any
 end
 
 --[=[
-	@interface SliderProps
-	@within Controls
-	.Label string
-	.Value vide.Source<number>
-	.Stops { number } -- the values it snaps to, smallest first, evenly spaced on the track
-	.Color ((value: number) -> Color3)? -- the fill colour for a value; the accent when nil
-	.Changed (() -> ())? -- called when a drag ends
-	.Order number?
-]=]
-type SliderProps = {
-	Label: string,
-	Value: any,
-	Stops: { number },
-	Color: ((number) -> Color3)?,
-	Changed: (() -> ())?,
-	Order: number?,
-}
-
---[=[
-	@param props SliderProps
-	@return Frame -- the label and value on one line, a track with a knob under it
-]=]
-function Controls.Slider(props: SliderProps): any
-	local dragging = false
-	local last = #props.Stops
-
-	local function fraction(): number
-		return ((table.find(props.Stops, props.Value()) or 1) - 1) / (last - 1)
-	end
-
-	local function color(): Color3
-		return if props.Color then props.Color(props.Value()) else Style.Accent
-	end
-
-	--[[ Sets the value to the stop nearest the pointer. ]]
-	local function track(bar: GuiObject, position: Vector3)
-		local at = math.clamp((position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-
-		props.Value(props.Stops[math.round(at * (last - 1)) + 1])
-	end
-
-	--[[ Ends a drag and reports the change. ]]
-	local function finish()
-		if dragging then
-			dragging = false
-
-			if props.Changed then
-				props.Changed()
-			end
-		end
-	end
-
-	local bar: GuiObject
-
-	return create("Frame")({
-		Size = UDim2.new(1, 0, 0, ROW + 14),
-		BackgroundTransparency = 1,
-		LayoutOrder = props.Order or 0,
-		create("Frame")({
-			Size = UDim2.new(1, 0, 0, 20),
-			BackgroundTransparency = 1,
-			title(props.Label, UDim.new(1, -60)),
-			create("TextLabel")({
-				Size = UDim2.new(0, 60, 1, 0),
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				BackgroundTransparency = 1,
-				Text = function()
-					return tostring(props.Value())
-				end,
-				TextColor3 = Style.Muted,
-				TextSize = Style.Size.Body,
-				Font = Enum.Font.BuilderSansMedium,
-				TextXAlignment = Enum.TextXAlignment.Right,
-			}),
-		}),
-		create("TextButton")({
-			Size = UDim2.new(1, 0, 0, 20),
-			Position = UDim2.fromOffset(0, 22),
-			BackgroundTransparency = 1,
-			Text = "",
-			AutoButtonColor = false,
-			vide.action(function(instance: Instance)
-				bar = instance :: GuiObject
-			end),
-			InputBegan = function(input: InputObject)
-				if isPress(input) then
-					dragging = true
-					track(bar, input.Position)
-				end
-			end,
-			InputChanged = function(input: InputObject)
-				if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-					track(bar, input.Position)
-				end
-			end,
-			InputEnded = function(input: InputObject)
-				if isPress(input) then
-					finish()
-				end
-			end,
-			MouseLeave = finish,
-			create("Frame")({
-				Size = UDim2.new(1, 0, 0, 4),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromScale(0, 0.5),
-				BackgroundColor3 = Style.Off,
-				corner(2),
-				create("Frame")({
-					Size = function()
-						return UDim2.fromScale(fraction(), 1)
-					end,
-					BackgroundColor3 = color,
-					corner(2),
-				}),
-			}),
-			create("Frame")({
-				Size = UDim2.fromOffset(14, 14),
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = function()
-					return UDim2.fromScale(fraction(), 0.5)
-				end,
-				BackgroundColor3 = Color3.new(1, 1, 1),
-				corner(7),
-				create("UIStroke")({ Color = color, Thickness = 2 }),
-			}),
-		}),
-	})
-end
-
---[=[
 	@interface DropdownProps
 	@within Controls
 	.Label string? -- nil for a bare dropdown with no label
@@ -249,6 +109,7 @@ end
 	.Changed (() -> ())?
 	.Order number?
 	.Width number? -- in pixels; fills the row when nil
+	.LabelWidth number? -- the label column in pixels; 45% of the row when nil
 	.Hint string? -- shown on hover
 	.Names { [string]: string }? -- what each option shows; the option itself when missing
 ]=]
@@ -259,6 +120,7 @@ type DropdownProps = {
 	Changed: (() -> ())?,
 	Order: number?,
 	Width: number?,
+	LabelWidth: number?,
 	Hint: string?,
 	Names: { [string]: string }?,
 }
@@ -272,7 +134,10 @@ function Controls.Dropdown(props: DropdownProps): any
 	local labelWidth = if props.Label then 0.45 else 0
 
 	local field = create("Frame")({
-		Size = if props.Width then UDim2.fromOffset(props.Width, 0) else UDim2.fromScale(1 - labelWidth, 0),
+		Size = if props.Width
+			then UDim2.fromOffset(props.Width, 0)
+			elseif props.LabelWidth then UDim2.new(1, -(props.LabelWidth + Style.Space.M), 0, 0)
+			else UDim2.fromScale(1 - labelWidth, 0),
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -281,7 +146,7 @@ function Controls.Dropdown(props: DropdownProps): any
 		corner(Style.Radius.S),
 		create("UIStroke")({
 			Color = function()
-				return if open() then Style.Accent else Style.Stroke
+				return if open() then Style.Accent else Style.InputStroke
 			end,
 		}),
 		create("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -376,11 +241,12 @@ function Controls.Dropdown(props: DropdownProps): any
 		table.insert(
 			row,
 			create("TextLabel")({
-				Size = UDim2.new(labelWidth, -Style.Space.M, 0, Style.Height.Inline),
+				Size = if props.LabelWidth
+					then UDim2.fromOffset(props.LabelWidth, Style.Height.Inline)
+					else UDim2.new(labelWidth, -Style.Space.M, 0, Style.Height.Inline),
 				BackgroundTransparency = 1,
 				Text = props.Label,
-				TextColor3 = Style.Text,
-				TextTransparency = 0.25,
+				TextColor3 = Style.Subtle,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,
