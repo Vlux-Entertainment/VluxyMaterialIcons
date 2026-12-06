@@ -41,7 +41,6 @@ local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local SEARCH_AFTER = 8
 local KEY_SPAN = 100000
-local FOOTER = 44
 local EMPTY_RULE = { Text = "", Mode = "Words" }
 
 local order = 0
@@ -225,9 +224,18 @@ end
 	@param visible any -- boolean or a source of one
 	@param activated () -> ()
 	@param hint (string | () -> string)? -- shown on hover
+	@param iconColor any? -- Color3 or a source of one; the text colour when nil
 	@return TextButton -- a square button on the right of a list row; Delete asks for a second click
 ]]
-local function rowButton(icon: string, x: number, color: any, visible: any, activated: () -> (), hint: any?): any
+local function rowButton(
+	icon: string,
+	x: number,
+	color: any,
+	visible: any,
+	activated: () -> (),
+	hint: any?,
+	iconColor: any?
+): any
 	local armed = vide.source(false)
 	local confirm = icon == "Delete"
 
@@ -254,7 +262,7 @@ local function rowButton(icon: string, x: number, color: any, visible: any, acti
 		Icon(icon, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			ImageColor3 = TEXT,
+			ImageColor3 = iconColor or TEXT,
 		}),
 	})
 end
@@ -353,12 +361,12 @@ end
 	@param query vide.Source<string>
 	@return TextBox -- writes what is typed into `query`
 ]]
-local function searchBox(query: any): any
+local function searchBox(query: any, placeholder: string?): any
 	return create("TextBox")({
 		Size = UDim2.new(1, 0, 0, 24),
 		BackgroundColor3 = FIELD,
 		Text = "",
-		PlaceholderText = "Search...",
+		PlaceholderText = placeholder or "Search...",
 		PlaceholderColor3 = MUTED,
 		TextColor3 = TEXT,
 		TextSize = 13,
@@ -588,7 +596,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			table.insert(parts, rule().Mode)
 		end
 
-		if rule().CaseSensitive then
+		if rule().CaseSensitive and not open() then
 			table.insert(parts, "Match case")
 		end
 
@@ -635,6 +643,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				Text = function()
 					return summary(rule().Text)
 				end,
+				Hint.On(function()
+					return rule().Text
+				end),
 				TextColor3 = TEXT,
 				TextSize = 14,
 				Font = Enum.Font.BuilderSansBold,
@@ -728,7 +739,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					}),
 				}),
 				Controls.Dropdown({
-					Label = "Match",
+					Hint = "How names match: whole words, part of the name, start, end or the exact name",
 					Value = function(mode: string?): string?
 						if mode then
 							change({ Mode = mode })
@@ -749,7 +760,19 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						LayoutOrder = nextOrder(),
 						corner(4),
 						stroke(),
-						Hint.On("Icon preview"),
+						Hint.On(function()
+							return if rule().Icon then "Icon preview" else "No icon: tint only"
+						end),
+						Icon("Add", {
+							Size = UDim2.fromOffset(14, 14),
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							Position = UDim2.fromScale(0.5, 0.5),
+							ImageColor3 = MUTED,
+							ImageTransparency = 0.5,
+							Visible = function()
+								return rule().Icon == nil
+							end,
+						}),
 						create("ImageLabel")({
 							Size = UDim2.fromScale(1, 1),
 							BackgroundTransparency = 1,
@@ -872,7 +895,7 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 			end,
 			create("UIListLayout")({}),
 			Hint.On("Search names, or type a folder name to find its rule"),
-			searchBox(query),
+			searchBox(query, "Search or type a folder name"),
 		}),
 		label("No rules yet", MUTED, function()
 			return #matching() == 0
@@ -1116,27 +1139,30 @@ local function Panel(
 		end,
 	}
 
-	--[[ Adds a rule to the end of the picked custom theme, opens its editor and scrolls down to it. ]]
+	local addButton: GuiObject? = nil
+
+	--[[ Adds a rule at the top of the picked custom theme, where it wins, and opens its editor. ]]
 	local function addRule()
-		local rules = Lists.Add(themeEditor.Rules(), Library.NewRule())
+		local rules = table.clone(themeEditor.Rules())
 
+		table.insert(rules, 1, Library.NewRule())
 		themeEditor.Set(rules)
-		openKey(KEY_SPAN + #rules)
+		openKey(KEY_SPAN + 1)
 
-		local frame = scroller
+		local frame, target = scroller, addButton
 
-		if frame then
+		if frame and target then
 			task.defer(function()
-				task.wait()
-				frame.CanvasPosition =
-					Vector2.new(0, math.max(frame.AbsoluteCanvasSize.Y - frame.AbsoluteWindowSize.Y, 0))
+				local y = target.AbsolutePosition.Y - frame.AbsolutePosition.Y + frame.CanvasPosition.Y - 40
+
+				frame.CanvasPosition = Vector2.new(0, math.max(y, 0))
 			end)
 		end
 	end
 
-	--[[ @return number -- the height of the bottom bar: Add rule and the message, when they show ]]
+	--[[ @return number -- the height of the message at the bottom, when it shows ]]
 	local function footerHeight(): number
-		return (if customOn() then FOOTER else 0) + (if toast() ~= "" then 26 else 0)
+		return if toast() ~= "" then 30 else 0
 	end
 
 	--[[
@@ -1254,9 +1280,11 @@ local function Panel(
 					local count = if theme then #theme.Rules else 0
 					local rules = `{count} rule{if count == 1 then "" else "s"}`
 
-					return if applied()
+					local text = if applied()
 						then `{rules}   <font color="#{ACCENT:ToHex()}"><b>● Applied</b></font>`
 						else rules
+
+					return if shared()[name()] then `{text}   · Shared` else text
 				end,
 				TextColor3 = MUTED,
 				TextSize = 12,
@@ -1268,14 +1296,14 @@ local function Panel(
 			end, function()
 				deleteCustom(name())
 			end),
-			rowButton("Share", 40, function()
-				return if shared()[name()] then ACCENT else CARD
-			end, function()
-				return not readOnly() and (active() or shared()[name()] == true)
+			rowButton("Share", 40, CARD, function()
+				return active() and not readOnly()
 			end, function()
 				toggleShare(name())
 			end, function()
 				return if shared()[name()] then "Shared with this place (click to stop)" else "Share with this place"
+			end, function()
+				return if shared()[name()] then ACCENT else TEXT
 			end),
 			rowButton("Copy", 4, CARD, function()
 				return active() and readOnly() and not none()
@@ -1406,13 +1434,37 @@ local function Panel(
 
 	--[[ @return Frame -- the rules of the picked theme, named in the header, with a lock when read-only ]]
 	local function rules(): any
+		local children = {
+			create("TextButton")({
+				Size = UDim2.new(1, 0, 0, 30),
+				BackgroundColor3 = CARD,
+				Text = "+ Add rule",
+				TextColor3 = ACCENT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansBold,
+				LayoutOrder = nextOrder(),
+				Visible = customOn,
+				Activated = addRule,
+				Hint.On("New rules go first, so they win"),
+				vide.action(function(instance: Instance)
+					addButton = instance :: GuiObject
+				end),
+				corner(5),
+				stroke(ACCENT),
+			}),
+		}
+
+		for _, child in ruleList({ themeEditor }, openKey) do
+			table.insert(children, child)
+		end
+
 		return section(
 			function()
 				local theme = activeTheme()
 
 				return if theme then `Rules · {if theme.Name == "Default" then "None" else theme.Name}` else "Rules"
 			end,
-			ruleList({ themeEditor }, openKey),
+			children,
 			nil,
 			Icon("Lock", {
 				Size = UDim2.fromOffset(16, 16),
@@ -1436,9 +1488,7 @@ local function Panel(
 			create("TextLabel")({
 				Size = UDim2.new(1, -12, 0, 22),
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = function()
-					return UDim2.new(0.5, 0, 1, -(if customOn() then FOOTER else 0) - 4)
-				end,
+				Position = UDim2.new(0.5, 0, 1, -4),
 				Visible = function()
 					return toast() ~= ""
 				end,
@@ -1449,21 +1499,6 @@ local function Panel(
 				Font = Enum.Font.BuilderSansMedium,
 				ZIndex = 5,
 				corner(4),
-			}),
-			create("TextButton")({
-				Size = UDim2.new(1, -12, 0, FOOTER - 12),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -6),
-				BackgroundColor3 = CARD,
-				Text = "+ Add rule",
-				TextColor3 = ACCENT,
-				TextSize = 14,
-				Font = Enum.Font.BuilderSansBold,
-				Visible = customOn,
-				ZIndex = 5,
-				Activated = addRule,
-				corner(6),
-				stroke(ACCENT),
 			}),
 			create("ScrollingFrame")({
 				vide.action(function(instance: Instance)

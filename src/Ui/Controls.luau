@@ -248,6 +248,7 @@ end
 	.Changed (() -> ())?
 	.Order number?
 	.Width number? -- in pixels; fills the row when nil
+	.Hint string? -- shown on hover
 ]=]
 type DropdownProps = {
 	Label: string?,
@@ -256,6 +257,7 @@ type DropdownProps = {
 	Changed: (() -> ())?,
 	Order: number?,
 	Width: number?,
+	Hint: string?,
 }
 
 --[=[
@@ -272,6 +274,7 @@ function Controls.Dropdown(props: DropdownProps): any
 		Position = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Style.Field,
+		Hint.On(props.Hint or ""),
 		corner(5),
 		create("UIStroke")({
 			Color = function()
