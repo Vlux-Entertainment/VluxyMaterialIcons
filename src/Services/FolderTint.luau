@@ -103,21 +103,23 @@ end
 --[[
 	@param instance Instance
 	@return Content -- the icon the instance had before the plugin owned it
-	@return Color3? -- its tint then, for folders
+	@return Color3? -- its tint then, for folders; black is a folder's untinted default
 ]]
 local function previous(instance: Instance): (Content, Color3?)
 	local saved = instance:GetAttribute(PREV_ATTRIBUTE)
 	local uri, hex = string.match(if type(saved) == "string" then saved else "", "^(.-)|(%x*)$")
+	local tint = if hex and #hex == 6 then Color3.fromHex(hex) else Color3.new(0, 0, 0)
 
 	return if uri and uri ~= "" then Content.fromUri(uri) else Content.none,
-		if hex and #hex == 6 then Color3.fromHex(hex) else nil
+		if instance:IsA("Folder") then tint else nil
 end
 
 --[[
 	@param instance Instance
 	@return boolean -- whether the old values could be read and saved
 
-	Saves the instance's icon and tint before the plugin first changes them, as "icon|RRGGBB".
+	Saves the instance's icon and tint before the plugin first changes them, as "icon|RRGGBB". The
+	usual case, no icon and no tint, is saved as "" so the attribute only marks ownership.
 ]]
 local function own(instance: Instance): boolean
 	local ok, icon = pcall(function()
@@ -131,9 +133,10 @@ local function own(instance: Instance): boolean
 	local tinted, tint = pcall(function()
 		return (instance :: any).IconTint :: Color3
 	end)
-	local hex = if instance:IsA("Folder") and tinted then tint:ToHex() else ""
+	local hex = if instance:IsA("Folder") and tinted then string.upper(tint:ToHex()) else ""
+	local uri = icon.Uri or ""
 
-	instance:SetAttribute(PREV_ATTRIBUTE, `{icon.Uri or ""}|{hex}`)
+	instance:SetAttribute(PREV_ATTRIBUTE, if uri == "" and (hex == "" or hex == "000000") then "" else `{uri}|{hex}`)
 
 	return true
 end
