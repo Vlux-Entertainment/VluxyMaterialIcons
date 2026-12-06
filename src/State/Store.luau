@@ -19,16 +19,19 @@ local vide = require("../Packages/vide")
 	.Active vide.Source<string>
 	.Custom vide.Source<{ Themes.Theme }>
 	.Mine vide.Source<{ Rules.Rule }>
+	.Packages vide.Source<boolean> -- whether to style inside package folders too
 	.Plugin Plugin
 ]=]
 export type Store = {
 	Active: vide.Source<string>,
 	Custom: vide.Source<{ Themes.Theme }>,
 	Mine: vide.Source<{ Rules.Rule }>,
+	Packages: vide.Source<boolean>,
 	Plugin: Plugin,
 }
 
 local KEY = "VluxyMaterialIcons_Library_v1"
+local PACKAGES_KEY = "VluxyMaterialIcons_Packages"
 
 local Store = {}
 
@@ -41,11 +44,15 @@ function Store.new(plugin: Plugin): Store
 		return plugin:GetSetting(KEY)
 	end)
 	local library = Library.Load(if ok then saved else nil)
+	local packagesOk, packages = pcall(function()
+		return plugin:GetSetting(PACKAGES_KEY)
+	end)
 
 	return {
 		Active = vide.source(library.Active),
 		Custom = vide.source(library.Custom),
 		Mine = vide.source(library.Mine),
+		Packages = vide.source(packagesOk and packages == true),
 		Plugin = plugin,
 	}
 end
@@ -68,6 +75,7 @@ end
 function Store.Save(store: Store)
 	pcall(function()
 		store.Plugin:SetSetting(KEY, Store.Snapshot(store))
+		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
 	end)
 end
 

@@ -1220,6 +1220,23 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 
 				page("Misc", {
 					section("General", {
+						strip({
+							button({
+								Text = function()
+									return if store.Packages()
+										then "Style inside packages: On"
+										else "Style inside packages: Off"
+								end,
+								Color = function()
+									return if store.Packages() then ACCENT else CARD
+								end,
+								Activated = function()
+									store.Packages(not store.Packages())
+									Store.Save(store)
+								end,
+							}),
+						}),
+						label("Off skips Wally Packages / _Index folders and Roblox packages", MUTED),
 						label("Run this after a big paste or import", MUTED),
 						strip({
 							button({

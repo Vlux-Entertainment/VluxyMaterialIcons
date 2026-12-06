@@ -35,6 +35,7 @@ export type FolderTint = {
 local PREV_TINT_ATTRIBUTE = "VluxyMaterialIcons_PrevTint"
 local PREV_ICON_ATTRIBUTE = "VluxyMaterialIcons_PrevIcon"
 local OWNED_ATTRIBUTE = "VluxyMaterialIcons_Owned"
+local PACKAGE_FOLDERS = { Packages = true, DevPackages = true, ServerPackages = true, _Index = true }
 local CLASSES = { "Folder", "Model" }
 local ROOTS = {
 	"Workspace",
@@ -61,6 +62,28 @@ local function isTarget(instance: Instance): boolean
 		if instance:IsA(class) then
 			return true
 		end
+	end
+
+	return false
+end
+
+--[[
+	@param instance Instance
+	@return boolean -- whether it is a Roblox package, or sits inside one or inside a Wally package folder
+]]
+local function inPackage(instance: Instance): boolean
+	if instance:FindFirstChildOfClass("PackageLink") then
+		return true
+	end
+
+	local parent = instance.Parent
+
+	while parent and parent ~= game do
+		if PACKAGE_FOLDERS[parent.Name] or parent:FindFirstChildOfClass("PackageLink") then
+			return true
+		end
+
+		parent = parent.Parent
 	end
 
 	return false
@@ -202,7 +225,9 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 	--[[ Gives one instance the look the library picks for it. ]]
 	local function update(instance: Instance, library: Library.Library?)
-		if not apply(instance, if library then Library.Match(library, instance.Name) else nil) then
+		local skip = not library or (not vide.untrack(store.Packages) and inPackage(instance))
+
+		if not apply(instance, if skip or not library then nil else Library.Match(library, instance.Name)) then
 			warnOnce()
 		end
 	end
@@ -303,6 +328,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			store.Active()
 			store.Custom()
 			store.Mine()
+			store.Packages()
 			task.defer(sweep)
 		end)
 	end)
