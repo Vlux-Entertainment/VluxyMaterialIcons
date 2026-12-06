@@ -57,7 +57,7 @@ local Builtin: { Theme } = {
 	{
 		-- Material Icon Theme folder icons (MIT, see assets/folders), already coloured, so no tint.
 		-- Names come from the extension's lists plus Roblox words; specific icons own their names.
-		Name = "Material",
+		Name = "MaterialIcons",
 		Rules = {
 			rule(
 				"temp, tmp, cached, cache, debris, junk, old, unused, deprecated, wip, ignore",
@@ -100,8 +100,22 @@ local Builtin: { Theme } = {
 				nil,
 				"108916189693442"
 			),
+			rule("bibliography, bibliographies, book, books", nil, "115334903083968"),
 			rule("blender, blender-assets, blender-files, blender-project, blender-models", nil, "123434555239606"),
+			rule("bluetooth, ble", nil, "119750751968620"),
+			rule(
+				"cart, shopping-cart, shopping, shop, gamepass, game pass, product, dev product, developer product, monetization, purchase, robux, marketplace",
+				nil,
+				"111833903468425"
+			),
+			rule("ci", nil, "138910265627387"),
 			rule("class, classes, schemas, schema", nil, "109035740733573"),
+			rule(
+				"cloud-functions, cloudfunctions, firebase-cloud-functions, firebase-cloudfunctions",
+				nil,
+				"115277688629289"
+			),
+			rule("cluster, clusters", nil, "134807608516170"),
 			rule("command, commands, commandline, cmd, cli, clis", nil, "117067730516598"),
 			rule("components, widget, widgets, fragments, component, ecs, entity", nil, "93847796552904"),
 			rule(
@@ -115,17 +129,37 @@ local Builtin: { Theme } = {
 			rule("container, containers, devcontainer", nil, "94190048357287"),
 			rule("content, contents", nil, "95487371021413"),
 			rule("context, contexts", nil, "137849477455412"),
+			rule(
+				"pact, pacts, contract, contracts, contract-testing, contract-test, contract-tests",
+				nil,
+				"127876676128656"
+			),
 			rule("controls, provider, providers, handler, handlers", nil, "122324122572966"),
 			rule("core, pure, logic, engine, kernel, domain", nil, "70814188641252"),
+			rule(
+				"coverage, nyc-output, nyc_output, e2e, it, integration-test, integration-tests",
+				nil,
+				"85492275101135"
+			),
 			rule("custom, customs", nil, "81163805101670"),
+			rule("dal, data-access, data-access-layer", nil, "71786289947657"),
 			rule("debug, debugger, debugging", nil, "134568625201143"),
+			rule("decorator, decorators", nil, "80356958508660"),
+			rule("delta, deltas, changes", nil, "118272477389816"),
 			rule("desktop, display", nil, "116627211557173"),
+			rule("directive, directives", nil, "137141864980681"),
+			rule(
+				"dist, out, output, outputs, build, builds, release, bin, distribution, built, compiled",
+				nil,
+				"104641085071127"
+			),
 			rule(
 				"doc, docs, document, documents, documentation, post, posts, article, articles, wiki, news, blog, knowledge, diary, note, notes",
 				nil,
 				"77943574401385"
 			),
 			rule("downloads, download, downloader, downloaders", nil, "70528775358701"),
+			rule("dump, dumps", nil, "109117690846832"),
 			rule("element, elements", nil, "71646178906524"),
 			rule("enum, enums", nil, "102668502094501"),
 			rule("env, envs, environment, environments, venv", nil, "111173840033534"),
@@ -135,6 +169,7 @@ local Builtin: { Theme } = {
 			rule("favicon, favicons", nil, "81865936075305"),
 			rule("feature, features, feat, feats", nil, "117669025644716"),
 			rule("filter, filters", nil, "110919547253941"),
+			rule("flow, workflow, state machine, sequence, cutscene flow", nil, "117910849732530"),
 			rule("font, fonts, typeface, typefaces", nil, "110547040293631"),
 			rule("form, forms", nil, "74450663275712"),
 			rule(
@@ -160,6 +195,7 @@ local Builtin: { Theme } = {
 			rule("import, imports, imported", nil, "91848733806707"),
 			rule("inc, include, includes, partial, partials, inc64", nil, "117553412469515"),
 			rule("input, inputs, io, in", nil, "84157339791593"),
+			rule("interceptor, interceptors", nil, "85203294476379"),
 			rule("interface, interfaces", nil, "93821981910106"),
 			rule("job, jobs", nil, "101393604879500"),
 			rule("json, jsons, jsonc, jsonl", nil, "109081328708592"),
@@ -179,7 +215,9 @@ local Builtin: { Theme } = {
 			rule("log, logs, logging", nil, "100317846174738"),
 			rule("lua", nil, "104292777697670"),
 			rule("luau", nil, "112896334658444"),
+			rule("mail, mails, email, emails, smtp, mailers", nil, "86939623111041"),
 			rule("mappings, mapping", nil, "135146386286642"),
+			rule("markdown, md", nil, "76655426721320"),
 			rule(
 				"message, messages, messaging, forum, chat, chats, conversation, conversations, dialog, dialogs, text chat, dialogue, dialog tree, npc dialogue, announcement, broadcast",
 				nil,
@@ -187,27 +225,37 @@ local Builtin: { Theme } = {
 			),
 			rule("meta, metadata", nil, "131486526909140"),
 			rule("middleware, middlewares", nil, "99212234520883"),
+			rule("migrations, migration", nil, "137951134799498"),
 			rule("mobile, mobiles, portable, portability, phone, phones", nil, "72533699644513"),
 			rule(
 				"draft, drafts, mock, mocks, fixture, fixtures, concept, concepts, sketch, sketches",
 				nil,
 				"71319189497238"
 			),
+			rule("organisms, organism", nil, "124567511657774"),
 			rule("other, others, misc, miscellaneous, extra, extras, etc", nil, "92606707702605"),
 			rule("package, packages, pkg, pkgs, serverpackages, devpackages, dependencies", nil, "137599779606288"),
+			rule("pdf, pdfs", nil, "130463782925322"),
+			rule("pipe, pipes, pipeline, pipelines", nil, "85128530527775"),
 			rule(
 				"plugin, plugins, mod, mods, modding, extension, extensions, addon, addons, addin, addins, module, modules",
 				nil,
 				"124784964657922"
 			),
+			rule("policy, policies", nil, "109800391454232"),
 			rule("private", nil, "117972436649194"),
 			rule("project, projects, proj, projs", nil, "78740231792908"),
+			rule("prompt, prompts", nil, "76972536306333"),
 			rule(
 				"public, www, wwwroot, web, website, websites, site, browser, browsers, proxy",
 				nil,
 				"112951553173044"
 			),
 			rule("queue, queues, bull, mq", nil, "139399513460875"),
+			rule("repository, repositories, repo, repos", nil, "121971411779582"),
+			rule("resolver, resolvers", nil, "140291330781686"),
+			rule("review, reviews, revisal, revisals, reviewed, preview, previews", nil, "126441518207222"),
+			rule("routes, router, routers, navigation, navigations, routing", nil, "118363993474667"),
 			rule("rule, rules, validation, validations, validator, validators", nil, "115883197034420"),
 			rule("sandbox, sandboxes, playground, playgrounds", nil, "121927830640323"),
 			rule("script, scripts, scripting, xtask", nil, "140409424274635"),
@@ -216,13 +264,17 @@ local Builtin: { Theme } = {
 				nil,
 				"137656165615070"
 			),
+			rule("seeds, seeders, seed, seeding", nil, "126944985110653"),
+			rule("serverless", nil, "87444690085748"),
 			rule("simulations, simulation, sim, sims", nil, "113101579766273"),
+			rule("skill, skills", nil, "116369596396863"),
 			rule("snippet, snippets", nil, "137877659101594"),
 			rule("src, srcs, source, sources, code", nil, "114766546006006"),
 			rule("stack, stacks", nil, "122356375531225"),
 			rule("store, stores", nil, "101618057366195"),
 			rule("svg, svgs, vector, vectors", nil, "76944751380562"),
 			rule("syntax, syntaxes, spellcheck, spellcheckers", nil, "72324407613132"),
+			rule("target", nil, "76773434430155"),
 			rule(
 				"tasks, tickets, task, quest, mission, objective, challenge, achievement, daily, reward",
 				nil,
@@ -234,6 +286,7 @@ local Builtin: { Theme } = {
 				nil,
 				"117962413115744"
 			),
+			rule("toc, table-of-contents", nil, "109649373453276"),
 			rule("trash", nil, "132933634747494"),
 			rule(
 				"trigger, triggers, hitbox, collider, collision, touch, detector, sensor, proximity",
@@ -245,6 +298,7 @@ local Builtin: { Theme } = {
 			rule("util, utils, utility, utilities", nil, "86685110620403"),
 			rule("vid, vids, video, videos, movie, movies, media", nil, "124766047915041"),
 			rule("view, views, screen, screens, page, pages, public_html, html, menu screen", nil, "107322347496506"),
+			rule("vm, vms", nil, "101886399985690"),
 			rule(
 				"shared, common, replicated, dev package, index, node module, knit, framework, system, manager",
 				nil,
@@ -266,7 +320,7 @@ local Builtin: { Theme } = {
 				"126190984819380"
 			),
 			rule(
-				"presentation, gui, ui, ux, hud, menu, modal, prompt, button, panel, popup, overlay, shop, notification, screen gui",
+				"presentation, gui, ui, ux, hud, menu, modal, button, panel, popup, overlay, notification, screen gui",
 				nil,
 				"135178614896953"
 			),
@@ -281,7 +335,7 @@ local Builtin: { Theme } = {
 				"105142509402683"
 			),
 			rule(
-				"tools, toolkit, toolkits, toolbox, toolboxes, tooling, devtools, kit, kits, tool, weapon, gun, sword, gear, item, inventory, equipment, ability, skill, starter gear, starter pack, backpack",
+				"tools, toolkit, toolkits, toolbox, toolboxes, tooling, devtools, kit, kits, tool, weapon, gun, sword, gear, item, inventory, equipment, ability, starter gear, starter pack, backpack",
 				nil,
 				"135473152588370"
 			),
@@ -303,7 +357,7 @@ local Builtin: { Theme } = {
 		},
 	},
 	{
-		Name = "Standard",
+		Name = "StandardColored",
 		Rules = {
 			rule(TEMP, "F2619B"),
 			rule(TEST, "61F29B"),
@@ -321,6 +375,10 @@ local Builtin: { Theme } = {
 			rule(VFX, "F261D5"),
 			rule(ASSET, "F29B61"),
 		},
+	},
+	{
+		Name = "Default",
+		Rules = {},
 	},
 }
 

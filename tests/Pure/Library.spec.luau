@@ -48,11 +48,11 @@ return {
 			Custom = {
 				{ Name = "A", Rules = { { Text = "x", Hex = "#abc" }, { Text = "y", Hex = "zzz" }, 5 } },
 				{ Name = "A", Rules = {} },
-				{ Name = "Standard", Rules = {} },
+				{ Name = "StandardColored", Rules = {} },
 			},
 		})
 
-		expect.equal(library.Active, "")
+		expect.equal(library.Active, "Default")
 		expect.equal(#library.Custom, 1)
 		expect.equal(#library.Custom[1].Rules, 1)
 		expect.equal(library.Custom[1].Rules[1].Hex, "AABBCC")
@@ -60,7 +60,7 @@ return {
 
 	["the user's keyword rule beats the theme's rule"] = function(expect)
 		local library = Library.Load({
-			Active = "Standard",
+			Active = "StandardColored",
 			Mine = { { Text = "Scri", Hex = "112233", Mode = "StartsWith" } },
 		})
 
@@ -84,9 +84,9 @@ return {
 		expect.equal(library.Mine[1].Icon, path)
 	end,
 
-	["a fresh install starts on the Material theme"] = function(expect)
-		expect.equal(Library.Load(nil).Active, "Material")
-		expect.equal(Library.Load({ Active = "" }).Active, "")
+	["a fresh install starts on MaterialIcons, a lost theme falls back to Default"] = function(expect)
+		expect.equal(Library.Load(nil).Active, "MaterialIcons")
+		expect.equal(Library.Load({ Active = "" }).Active, "Default")
 	end,
 
 	["a rule may have no tint, but a bad tint is dropped"] = function(expect)
@@ -98,7 +98,7 @@ return {
 	end,
 
 	["Material gives specific icons first and keeps Roblox meanings"] = function(expect)
-		local library = Library.Load({ Active = "Material" })
+		local library = Library.Load({ Active = "MaterialIcons" })
 		local function icon(name: string): string?
 			local rule = Library.Match(library, name)
 

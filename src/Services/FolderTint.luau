@@ -1,11 +1,11 @@
 --!strict
 
 --[=[
-	Applies the library's rules to the place: it sweeps the folders and models when started or asked
-	to, then follows new instances, renames and every change to the library. Each sweep is one undo
-	step. A rule sets a folder's `IconTint` and, when it has an icon, the `ExplorerIconContent` of a
+	Applies the library's rules to the place, only when asked: one sweep over every folder and model,
+	as one undo step. Icons are saved in the place, so every collaborator sees them; nothing runs in
+	the background. A rule sets a folder's `IconTint` and, when it has an icon, the `ExplorerIconContent` of a
 	folder or model. Models have no tint, so only icon rules touch them. The old values are kept in
-	attributes, so turning the service off or losing the match puts them back. Properties are only
+	attributes, so losing the match (the Default theme) puts them back. Properties are only
 	written inside a pcall, so a Studio without them warns once instead of breaking the plugin.
 
 	@class FolderTint
@@ -22,13 +22,11 @@ local vide = require("../Packages/vide")
 --[=[
 	@interface FolderTint
 	@within FolderTint
-	.Enabled vide.Source<boolean>
-	.Reapply () -> () -- sweeps the place again
+	.Apply () -> () -- sweeps the place with the library as it is now
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
-	Enabled: vide.Source<boolean>,
-	Reapply: () -> (),
+	Apply: () -> (),
 	Destroy: () -> (),
 }
 
@@ -209,17 +207,10 @@ end
 	@return FolderTint
 ]=]
 function FolderTint.new(store: Store.Store): FolderTint
-	local enabled = vide.source(true)
-	local connections: { RBXScriptConnection } = {}
 	local sweeping = false
 	local again = false
 	local warned = false
 	local destroyed = false
-
-	--[[ @return Library.Library? -- the library now, or nil while the service is off ]]
-	local function currentLibrary(): Library.Library?
-		return if vide.untrack(enabled) then Store.Snapshot(store) else nil
-	end
 
 	--[[ Warns once that a property could not be written, so a wrong property guess is easy to spot. ]]
 	local function warnOnce()
@@ -230,10 +221,10 @@ function FolderTint.new(store: Store.Store): FolderTint
 	end
 
 	--[[ Gives one instance the look the library picks for it. ]]
-	local function update(instance: Instance, library: Library.Library?)
-		local skip = not library or (not vide.untrack(store.Packages) and inPackage(instance))
+	local function update(instance: Instance, library: Library.Library)
+		local skip = not vide.untrack(store.Packages) and inPackage(instance)
 
-		if not apply(instance, if skip or not library then nil else Library.Match(library, instance.Name)) then
+		if not apply(instance, if skip then nil else Library.Match(library, instance.Name)) then
 			warnOnce()
 		end
 	end
@@ -251,7 +242,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 		repeat
 			again = false
 
-			local library = currentLibrary()
+			local library = Store.Snapshot(store)
 			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
 			local visited = 0
 
@@ -260,6 +251,10 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 				if root then
 					for _, instance in root:GetDescendants() do
+						if destroyed then
+							break
+						end
+
 						if isTarget(instance) then
 							update(instance, library)
 						end
@@ -281,76 +276,12 @@ function FolderTint.new(store: Store.Store): FolderTint
 		sweeping = false
 	end
 
-	--[[ @param instance Instance -- updates one new or renamed folder or model as its own undo step ]]
-	local function touch(instance: Instance)
-		if destroyed or not isTarget(instance) then
-			return
-		end
-
-		local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
-
-		update(instance, currentLibrary())
-
-		if recording then
-			ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
-		end
-	end
-
-	--[[ @param instance Instance -- starts following a folder's or model's name ]]
-	local function watch(instance: Instance)
-		if isTarget(instance) then
-			table.insert(
-				connections,
-				instance:GetPropertyChangedSignal("Name"):Connect(function()
-					touch(instance)
-				end)
-			)
-			task.defer(touch, instance)
-		end
-	end
-
-	for _, name in ROOTS do
-		local root = (game :: any):FindService(name) :: Instance?
-
-		if root then
-			table.insert(connections, root.DescendantAdded:Connect(watch))
-
-			for _, instance in root:GetDescendants() do
-				if isTarget(instance) then
-					table.insert(
-						connections,
-						instance:GetPropertyChangedSignal("Name"):Connect(function()
-							touch(instance)
-						end)
-					)
-				end
-			end
-		end
-	end
-
-	local stop = vide.root(function()
-		vide.effect(function()
-			enabled()
-			store.Active()
-			store.Custom()
-			store.Mine()
-			store.Packages()
-			task.defer(sweep)
-		end)
-	end)
-
 	return {
-		Enabled = enabled,
-		Reapply = function()
-			task.defer(sweep)
+		Apply = function()
+			task.spawn(sweep)
 		end,
 		Destroy = function()
 			destroyed = true
-			stop()
-
-			for _, connection in connections do
-				connection:Disconnect()
-			end
 		end,
 	}
 end

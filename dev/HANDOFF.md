@@ -39,10 +39,12 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
   sheets (96 px cells). `src/Ui/Icons.luau` maps the few the panel uses. Sheets can't feed
   `ExplorerIconContent` (one whole image), so Explorer icons still need single uploads.
 
-- Default theme "Material": 109 Material Icon Theme folder icons (language icons left out but lua, luau) (MIT; PNGs and licence in
+- Themes: "MaterialIcons" (default, 143 Material Icon Theme folder icons; language icons never, but lua, luau),
+  "StandardColored" (tints only), "Default" (no theme, clears). Nothing runs in the background: the
+  user picks a theme and presses Apply, one sweep, one undo step, because icons are saved for everyone.
+  Icons: (MIT; PNGs and licence in
   `assets/folders/`), uploaded 2026-12-06 as Image assets to the Vlux group (34374368) through
   Studio's Open Cloud (`open_cloud_invoke`, `asset:write`). Ids live in `src/Pure/Themes.luau`.
-  "Standard" is the same groups with colours only.
 
 ## Next
 

@@ -791,7 +791,7 @@ end
 	Builds the panel and mounts it into the widget.
 
 	@param store Store.Store
-	@param tint FolderTint.FolderTint -- for the on/off button and Reapply
+	@param tint FolderTint.FolderTint -- for the Apply button
 	@param widget DockWidgetPluginGui
 	@return () -> () -- unmounts it
 ]=]
@@ -819,9 +819,9 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		return Library.Names(current())
 	end
 
-	--[[ Turns the theme off when it is already on, otherwise on. ]]
+	--[[ Picks the theme the Apply button will use. ]]
 	local function pick(name: string)
-		store.Active(if store.Active() == name then "" else name)
+		store.Active(name)
 		Store.Save(store)
 	end
 
@@ -1006,8 +1006,10 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		}
 	end
 
-	--[[ @return Frame -- the on/off card at the top of the Themes tab, with a soft shadow and a switch ]]
+	--[[ @return Frame -- the Apply card at the top of the Themes tab, with a soft shadow ]]
 	local function powerButton(): any
+		local applied = vide.source(false)
+
 		return create("Frame")({
 			Size = UDim2.new(1, 0, 0, 64),
 			BackgroundTransparency = 1,
@@ -1017,9 +1019,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				Position = UDim2.fromOffset(-8, -4),
 				BackgroundTransparency = 1,
 				Image = SHADOW,
-				ImageColor3 = function()
-					return if tint.Enabled() then ACCENT else Color3.new(0, 0, 0)
-				end,
+				ImageColor3 = ACCENT,
 				ImageTransparency = 0.55,
 				ScaleType = Enum.ScaleType.Slice,
 				SliceCenter = Rect.new(49, 49, 450, 450),
@@ -1027,29 +1027,26 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			}),
 			create("TextButton")({
 				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = function()
-					return if tint.Enabled() then ACCENT else CARD
-				end,
+				BackgroundColor3 = ACCENT,
 				Text = "",
 				Activated = function()
-					tint.Enabled(not tint.Enabled())
+					tint.Apply()
+					applied(true)
+					task.delay(2, applied, false)
 				end,
 				corner(8),
-				stroke(function()
-					return if tint.Enabled() then Color3.fromRGB(190, 160, 255) else STROKE
-				end),
+				stroke(Color3.fromRGB(190, 160, 255)),
 				create("UIGradient")({
 					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 165)),
 					Rotation = 20,
 				}),
-				create("TextLabel")({
+				create("Frame")({
 					Size = UDim2.fromOffset(40, 40),
 					Position = UDim2.fromOffset(12, 12),
 					BackgroundColor3 = Color3.new(1, 1, 1),
 					BackgroundTransparency = 0.88,
-					Text = "",
 					corner(20),
-					Icon("Power", {
+					Icon("Refresh", {
 						Size = UDim2.fromOffset(24, 24),
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
@@ -1057,58 +1054,28 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 					}),
 				}),
 				create("TextLabel")({
-					Size = UDim2.new(1, -130, 0, 20),
+					Size = UDim2.new(1, -76, 0, 20),
 					Position = UDim2.fromOffset(64, 12),
 					BackgroundTransparency = 1,
 					Text = function()
-						return if tint.Enabled() then "Icons On" else "Icons Off"
+						return if applied() then "Applied" else `Apply {store.Active()}`
 					end,
 					TextColor3 = TEXT,
 					TextSize = 16,
 					Font = Enum.Font.BuilderSansBold,
 					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 				}),
 				create("TextLabel")({
-					Size = UDim2.new(1, -130, 0, 16),
+					Size = UDim2.new(1, -76, 0, 16),
 					Position = UDim2.fromOffset(64, 33),
 					BackgroundTransparency = 1,
-					Text = function()
-						if not tint.Enabled() then
-							return "Folders show their normal icons"
-						end
-
-						local theme = activeTheme()
-
-						return if theme then `Using {theme.Name}` else "Using your rules only"
-					end,
-					TextColor3 = function()
-						return if tint.Enabled() then Color3.fromRGB(225, 215, 250) else MUTED
-					end,
+					Text = "Sets every folder and model in the place now. One undo step.",
+					TextColor3 = Color3.fromRGB(225, 215, 250),
 					TextSize = 13,
 					Font = Enum.Font.BuilderSans,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-				}),
-				create("Frame")({
-					Size = UDim2.fromOffset(40, 22),
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -14, 0.5, 0),
-					BackgroundColor3 = function()
-						return if tint.Enabled() then Color3.new(1, 1, 1) else Color3.fromRGB(66, 69, 76)
-					end,
-					BackgroundTransparency = function()
-						return if tint.Enabled() then 0.7 else 0
-					end,
-					corner(11),
-					create("Frame")({
-						Size = UDim2.fromOffset(16, 16),
-						AnchorPoint = Vector2.new(0, 0.5),
-						Position = function()
-							return UDim2.new(0, if tint.Enabled() then 21 else 3, 0.5, 0)
-						end,
-						BackgroundColor3 = Color3.new(1, 1, 1),
-						corner(8),
-					}),
 				}),
 			}),
 		})
@@ -1239,13 +1206,6 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 							}),
 						}),
 						label("Off skips Wally Packages / _Index folders and Roblox packages", MUTED),
-						label("Run this after a big paste or import", MUTED),
-						strip({
-							button({
-								Text = "Reapply to every folder and model",
-								Activated = tint.Reapply,
-							}),
-						}),
 					}),
 				}),
 			}),
