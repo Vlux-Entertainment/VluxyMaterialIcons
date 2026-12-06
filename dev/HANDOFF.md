@@ -2,75 +2,67 @@
 
 ## State
 
-Started 2026-12-06 from the FolderThemes scaffold (a local-only experiment, left untouched).
-`npm run verify` is green. Never tried in Studio.
+Branch `feat/ui-tabs` (2026-12-06): UX (6 rounds), UI cleanup (3 rounds) and backend cleanup
+(2 rounds) are done, each round reviewed by three Opus agents, built, and tested in Studio; a
+Fable agent approved every phase change. `npm run verify` is green. Ready for the PR to `main`.
 
-Built:
+How it works now:
 
-- `src/Pure/Rules.luau`: a rule has Text, Mode, CaseSensitive, Hex (tint) and an optional Icon
-  (image asset id, digits). `Rules.Match` returns the winning rule.
-- `src/Pure/Library.luau`: `Library.Match` asks the user's rules first, then the active theme.
-- `src/Services/FolderTint.luau`: sweeps Folders and Models. Folders get `IconTint`; a rule with an
-  Icon sets `ExplorerIconContent` on Folders and Models. Models have no tint, so only icon rules
-  touch them. Old values are kept in `VluxyMaterialIcons_PrevIcon` / `_PrevTint`, owned instances are
-  marked `VluxyMaterialIcons_Owned`.
-- `src/Ui/Panel.luau`: purple vide panel in the style of a terrain-brush plugin: tabs Themes | Rules |
-  Misc, a big Icons On/Off button, collapsible sections, searchable lists whose rows show a preview
-  (tint + icon), a gear that opens the rule editor and a delete cross. Not yet viewed in Studio.
+- Themes: "MaterialIcons" (default; 143 Material Icon Theme folder icons), "StandardColored" (the
+  same rules, tints only), "Default" (shown as "None": clears what the plugin set), plus the
+  user's custom themes and teammates' shared themes ("From place", read-only).
+- Nothing runs in the background. The user picks a theme and presses Apply (on the row or the
+  toolbar); one sweep, one undo step, because icons are saved in the place for everyone.
+- Rules: words-based matching (`Rules.Match`, word-indexed and cached); the first matching rule
+  wins, an exact whole-name match beats a partial one.
+- Each styled instance keeps its previous look in one attribute, `VluxyMaterialIcons_Prev`
+  (`""` = no icon and no tint, else `icon|RRGGBB`). Re-applying the same theme writes nothing.
+- Sharing: `ServerStorage.VluxyMaterialIconsConfig` holds the shared themes (each with its
+  sharer's Roblox user id as `Owner`) and the applied theme, as JSON in one attribute. Written only
+  by Share and Apply, editing only the user's own entries at write time; a corrupt or newer config
+  is never overwritten.
+
+Code map: `src/Pure` (Rules, Library, Themes, Lists, Hex, Text, Window; Lune-tested),
+`src/Services` (FolderTint = the sweep, PlaceConfig, ThemeActions = what the buttons do),
+`src/State/Store.luau`, `src/Ui` (Panel = layout, ThemeList, RuleList (windowed), RuleEditor,
+IconPicker, ColorWheel, Controls, Hint, Kit, Style, Icons).
+
+## Owner decision pending
+
+CLAUDE.md rule 7 says the place config is written only by "Save to place". Apply now also records
+the applied theme there. The owner was asked to approve the new wording (Share and Apply).
 
 ## Studio / Rojo-Hub
 
-Project `vluxymaterialicons`, port 35775, place "TLS Building Tests - Dev" (88678433007729), the
-same place VluxyBuildingTools uses and the only one that may be opened. On 2026-12-06 the place
-was moved to this project with `request_place`; move it back for VluxyBuildingTools work.
+Project `vluxymaterialicons`; the dev place is the same one VluxyBuildingTools uses. Move the place
+back with `request_place` for VluxyBuildingTools work. `dev/preview.luau` mounts the panel in a
+play-test ScreenGui for clicking through with Studio MCP. Studio MCP `execute_luau` caches
+`require` results between calls: test code must clone the source folder and require the clone.
 
 ## Assets
 
-`assets/icon.png`: plugin icon (purple Material-style folder with a sparkle, 1024x1024,
-transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar buttons have no icon.
+- `assets/icon.png`: plugin icon (not uploaded yet, so toolbar buttons have no icon).
+- `assets/folders/`: the Material Icon Theme folder PNGs (MIT, licence beside them), uploaded as
+  Image assets to the Vlux group; ids live in `src/Pure/Themes.luau`.
 
 ## Facts
 
-- `ExplorerIconContent` (release 747) is a plain `Content`: one icon per image, no sprite sheets.
-  Empty (`Content.none`) shows the normal class icon.
-- `IconTint` (release 738) is Folder-only; only the hue is used.
-
-- Interface Tools 2 (installed plugin 4500377880) holds 957 Google Material Icons on 15 public sprite
-  sheets (96 px cells). `src/Ui/Icons.luau` maps the few the panel uses. Sheets can't feed
-  `ExplorerIconContent` (one whole image), so Explorer icons still need single uploads.
-
-- Themes: "MaterialIcons" (default, 143 Material Icon Theme folder icons; language icons never, but lua, luau),
-  "StandardColored" (tints only), "Default" (no theme, clears). Nothing runs in the background: the
-  user picks a theme and presses Apply, one sweep, one undo step, because icons are saved for everyone.
-  Icons: (MIT; PNGs and licence in
-  `assets/folders/`), uploaded 2026-12-06 as Image assets to the Vlux group (34374368) through
-  Studio's Open Cloud (`open_cloud_invoke`, `asset:write`). Ids live in `src/Pure/Themes.luau`.
-
-- Settings tab (was Misc) uses `src/Ui/Controls.luau` (Toggle, Slider, Dropdown; colours in
-  `Ui/Style.luau`). Place presets: ticked custom themes are saved as JSON in
-  `ServerStorage.VluxyMaterialIconsConfig` (attribute `VluxyMaterialIcons_Presets`) by
-  `Services/PlaceConfig.luau`; every plugin in that place lists them as "<name> (place)", read-only.
-
-- UI testing: `dev/preview.luau` mounts the panel in a play-test ScreenGui for clicking through
-  with Studio MCP (the user allowed play-tests for this).
-
-- Review process the user set (2026-12-06): UX 6 rounds (3 Opus reviewers: designer, Roblox dev,
-  critic; then build; then an Opus Studio tester), then UI cleanup 3 rounds, then backend 2 rounds,
-  then open and merge the PR. Before each phase change a Fable agent reviews and decides tweaks or
-  extra passes; after those are done Fable reviews again, until it approves the move. It may ask for
-  more. Reviewer notes live outside the repo; `dev/preview.luau` is the test harness.
+- `ExplorerIconContent` is a plain `Content`: one icon per image, no sprite sheets.
+- `IconTint` is Folder-only; only the hue is used; an untinted folder reads black (0, 0, 0).
+- `ChangeHistoryService` recordings: `Cancel` keeps the changes but drops the undo step, so the
+  plugin always commits.
 
 ## Next
 
-Branch `feat/ui-tabs` holds all of this; open a PR to `main` when the user is happy.
-
-1. Recheck moderation on the icons that were still "Reviewing" (admin, class, command,
-   components, config, connection, constant, mappings, messages, meta, packages, audio, animation,
-   shader, resource).
-2. Material rules were generated by a throwaway script (extension `folderIcons.ts` names + Roblox
-   extras, specific icons own their names, then Temp/Test/Client/Server first). Commit a copy under
-   `dev/` before regenerating.
-3. Maybe add back `cart` for shop/monetization names. Toolbar icons, place-level rules.
-4. Later idea: pick an icon from a folder's contents (all Sounds, all Scripts).
-5. Known limit: Ctrl+Z of a delayed place write (a shared theme's rule edits) undoes the place copy
-   only; the local theme keeps the edits. Re-syncing the local theme from the place is out of scope.
+1. Recheck moderation on icons that were still "Reviewing" at upload time.
+2. Commit a generator for the MaterialIcons/StandardColored rule rows under `dev/` (they were made
+   by a throwaway script: extension `folderIcons.ts` names + Roblox extras).
+3. Known limits: Ctrl+Z of a delayed shared-theme write undoes the place copy only; two teammates
+   sharing one name at the same moment in Team Create can still write two entries; deleting or
+   renaming an applied shared theme makes two undo steps.
+4. Follow-ups from the final gate: drop the unused `nameWords` parameter of `Rules.Match` once
+   callers stop passing it; specs for `Hex`, `Lists.Move/Remove` and Themes data sanity; consider not
+   loading the plugin in play-test data models (`RunService:IsRunning()`); confirm unmount destroys
+   every UI connection; owner to judge the wally scope in `wally.toml` and the dev place details in
+   `default.project.json` for a public repo.
+5. Ideas: toolbar icons; an icon picked from a folder's contents (all Sounds, all Scripts).

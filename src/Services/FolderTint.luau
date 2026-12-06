@@ -23,7 +23,7 @@ local vide = require("../Packages/vide")
 	@interface FolderTint
 	@within FolderTint
 	.Apply (name: string, onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the
-		place now with the theme called `name` and calls back with how many got a rule; `before` runs in
+		place now with the theme called `name` and calls back with how many got a rule (-1 when it stopped); `before` runs in
 		the sweep's undo step, before its writes. A later Apply's theme wins over an earlier one's.
 	.Destroy () -> ()
 ]=]
@@ -321,6 +321,11 @@ function FolderTint.new(store: Store.Store): FolderTint
 		local library = Store.Snapshot(store)
 
 		library.Active = wanted
+
+		if not Library.Find(library, wanted) then
+			-- renamed or deleted since Apply was pressed: matching nothing would strip every icon
+			error(`the theme "{wanted}" no longer exists, so nothing was changed`, 0)
+		end
 		local packages = vide.untrack(store.Packages)
 		local matched: { [string]: Rules.Rule | false } = {}
 		local packaged: { [Instance]: boolean } = {}
@@ -420,12 +425,9 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 		dones = {}
 
-		if not ok then
-			return
-		end
-
 		for _, onDone in waiting do
-			local done, err = pcall(onDone :: any, result)
+			-- -1 tells the caller the Apply stopped, so its "Applying..." message can end
+			local done, err = pcall(onDone :: any, if ok then result else -1)
 
 			if not done then
 				warn(`[VluxyMaterialIcons] {err}`)

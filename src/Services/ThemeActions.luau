@@ -256,7 +256,11 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 		say("Applying...")
 		tint.Apply(name, function(styled)
-			say(`Styled {styled} item{if styled == 1 then "" else "s"}`)
+			say(
+				if styled < 0
+					then "Apply stopped (see Output)"
+					else `Styled {styled} item{if styled == 1 then "" else "s"}`
+			)
 		end, function()
 			-- in the sweep's undo step, so one undo takes back the whole Apply. The theme is looked up
 			-- again here: the applied record follows a rename and is cleared by a delete.
