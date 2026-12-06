@@ -5,14 +5,15 @@
 	     copy.Name = "VMI_PreviewSource"; copy.Parent = game.ReplicatedStorage
 	2. Client data model: run the code below. It mounts the panel at the plugin's size (545 wide,
 	   full height, left edge) with a fake plugin, and stubs Apply and Save to place with prints.
-	3. Read click targets from AbsolutePosition (screenshots are scaled), then click with
+	3. Read click targets from AbsolutePosition plus the top-bar inset (GuiService:GetGuiInset();
+	   screenshots are scaled), then click with
 	   `user_mouse_input`. Stop the play-test to throw it all away.
 ]]
 local root = game:GetService("ReplicatedStorage"):WaitForChild("VMI_PreviewSource", 10)
 local gui = Instance.new("ScreenGui")
 gui.Name = "VMI_Preview"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
+gui.IgnoreGuiInset = false -- start below the top bar, like the dock widget
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local host = Instance.new("Frame")
 host.Name = "Host"
