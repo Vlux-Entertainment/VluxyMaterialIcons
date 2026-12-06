@@ -2,9 +2,9 @@
 --# selene: allow(mixed_table)
 
 --[=[
-	The dock widget's contents: three tabs (Themes, Rules, Misc) over collapsible sections. Lists
-	have a search box; each row shows a preview, and its gear opens the editor under it. Built-in
-	themes are read-only; their Copy button makes an editable custom theme.
+	The dock widget's contents: a top bar (new theme, settings), the theme list, and the picked
+	theme's rules. Click a theme to see its rules; Apply on the picked row styles the place. Built-in
+	and shared themes are read-only (Copy to edit). Explanations live in hover hints.
 
 	@class Panel
 ]=]
@@ -561,7 +561,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	local hovered = vide.source(false)
 
 	local function open(): boolean
-		return openKey() == key
+		return openKey() == key and editor.Editable()
 	end
 	local picking = vide.source(false)
 
