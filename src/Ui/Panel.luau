@@ -39,6 +39,8 @@ local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local TABS = { "Themes", "Settings" }
+local KEY_SPAN = 100000
+local FOOTER = 44
 local EMPTY_RULE = { Text = "", Mode = "Words" }
 
 local order = 0
@@ -270,10 +272,11 @@ end
 --[[
 	@param title string
 	@param children { any }
+	@param openSource vide.Source<boolean>? -- whether it is unfolded; made here when nil
 	@return Frame -- a card with a header bar that folds the children away
 ]]
-local function section(title: string, children: { any }): any
-	local open = vide.source(true)
+local function section(title: string, children: { any }, openSource: any?): any
+	local open = openSource or vide.source(true)
 
 	table.insert(children, list(4))
 	table.insert(children, padding(6, 6))
@@ -536,19 +539,21 @@ end
 	.Rules () -> { Rules.Rule } -- read inside vide
 	.Editable () -> boolean
 	.Set ({ Rules.Rule }) -> () -- replaces the whole list
+	.Tag string? -- shown on each row, such as "Yours"
 ]=]
-type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: ({ Rules.Rule }) -> () }
+type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: ({ Rules.Rule }) -> (), Tag: string? }
 
 --[[
 	@param editor RuleEditor
 	@param rule () -> Rules.Rule
 	@param index number
-	@param openIndex vide.Source<number> -- the one rule whose editor is open, 0 for none
+	@param openKey vide.Source<number> -- the key of the one rule whose editor is open, 0 for none
+	@param key number -- this row's key in the list
 	@return Frame -- one rule: preview, text and mode, gear and delete; the gear opens its editor
 ]]
-local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, openIndex: any): any
+local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, openKey: any, key: number): any
 	local function open(): boolean
-		return openIndex() == index
+		return openKey() == key
 	end
 	local picking = vide.source(false)
 
@@ -560,8 +565,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 
 		local updated = table.clone(rule() :: any)
 
-		for key, value in patch do
-			updated[key] = if value == false then nil else value -- false clears a field
+		for name, value in patch do
+			updated[name] = if value == false then nil else value -- false clears a field
 		end
 
 		editor.Set(Lists.Replace(editor.Rules(), index, updated))
@@ -618,7 +623,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				Position = UDim2.fromOffset(44, 21),
 				BackgroundTransparency = 1,
 				Text = function()
-					return rule().Mode .. (if rule().CaseSensitive then " · Aa" else "")
+					return rule().Mode
+						.. (if rule().CaseSensitive then " · Aa" else "")
+						.. (if editor.Tag then ` · {editor.Tag}` else "")
 				end,
 				TextColor3 = MUTED,
 				TextSize = 12,
@@ -633,7 +640,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				end,
 				editor.Editable,
 				function()
-					openIndex(if open() then 0 else index)
+					openKey(if open() then 0 else key)
 				end
 			),
 			rowButton("Delete", 4, CARD, editor.Editable, function()
@@ -754,23 +761,25 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 end
 
 --[[
-	@param editor RuleEditor
-	@return { any } -- a search box, the rules, and an "Add rule" button while the list can be edited
+	@param editors { RuleEditor } -- shown one after another in one list, such as yours then the theme's
+	@param openKey vide.Source<number> -- the key of the open rule; a key is editor * KEY_SPAN + index
+	@return { any } -- a search box and the rules; only the rows on screen are built
 ]]
-local function ruleList(editor: RuleEditor): { any }
+local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 	local query = vide.source("")
-	local openIndex = vide.source(0)
 	local openExtra = vide.source(0)
 	local viewTop = vide.source(0)
 	local viewHeight = vide.source(600)
 
-	--[[ @return { number } -- the indexes of the rules that match the search, in order ]]
+	--[[ @return { number } -- the keys of the rules that match the search, in order ]]
 	local function matching(): { number }
 		local out = {}
 
-		for index, rule in editor.Rules() do
-			if found(rule.Text, query()) then
-				table.insert(out, index)
+		for at, editor in editors do
+			for index, rule in editor.Rules() do
+				if found(rule.Text, query()) then
+					table.insert(out, at * KEY_SPAN + index)
+				end
 			end
 		end
 
@@ -781,16 +790,16 @@ local function ruleList(editor: RuleEditor): { any }
 	local function slots(): { [number]: number }
 		local out = {}
 
-		for slot, index in matching() do
-			out[index] = slot - 1
+		for slot, key in matching() do
+			out[key] = slot - 1
 		end
 
 		return out
 	end
 
-	--[[ @return number -- the slot of the open rule, or nil when it is closed or filtered out ]]
+	--[[ @return number? -- the slot of the open rule, or nil when it is closed or filtered out ]]
 	local function openSlot(): number?
-		return slots()[openIndex()]
+		return slots()[openKey()]
 	end
 
 	--[[ @return number -- the top of a slot, counting the open editor's height above it ]]
@@ -820,7 +829,7 @@ local function ruleList(editor: RuleEditor): { any }
 	return {
 		searchBox(query),
 		label("No rules yet", MUTED, function()
-			return #editor.Rules() == 0
+			return #matching() == 0
 		end),
 		create("Frame")({
 			Size = function()
@@ -850,13 +859,16 @@ local function ruleList(editor: RuleEditor): { any }
 					measure()
 				end)
 			end),
-			vide.values(shown, function(index: number)
+			vide.values(shown, function(key: number)
+				local editor = editors[key // KEY_SPAN]
+				local index = key % KEY_SPAN
+
 				return create("Frame")({
 					Size = UDim2.fromScale(1, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
 					Position = function()
-						local slot = slots()[index]
+						local slot = slots()[key]
 
 						return UDim2.fromOffset(0, if slot then top(slot) else 0)
 					end,
@@ -864,26 +876,16 @@ local function ruleList(editor: RuleEditor): { any }
 						local holder = instance :: GuiObject
 
 						holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-							if vide.untrack(openIndex) == index then
+							if vide.untrack(openKey) == key then
 								openExtra(holder.AbsoluteSize.Y - ROW_HEIGHT)
 							end
 						end)
 					end),
 					ruleRow(editor, function()
 						return editor.Rules()[index] or EMPTY_RULE
-					end, index, openIndex),
+					end, index, openKey, key),
 				})
 			end),
-		}),
-		strip({
-			button({
-				Text = "Add rule",
-				Color = ACCENT,
-				Visible = editor.Editable,
-				Activated = function()
-					editor.Set(Lists.Add(editor.Rules(), Library.NewRule()))
-				end,
-			}),
 		}),
 	}
 end
@@ -1019,7 +1021,32 @@ local function Panel(
 			store.Mine(rules)
 			Store.Save(store)
 		end,
+		Tag = "Yours",
 	}
+
+	local rulesOpen = vide.source(true)
+	local openKey = vide.source(0)
+	local scroller: ScrollingFrame? = nil
+	local rulesBody: GuiObject? = nil
+
+	--[[ Adds one of your rules, opens its editor and scrolls up to the rules. ]]
+	local function addRule()
+		local rules = Lists.Add(store.Mine(), Library.NewRule())
+
+		mineEditor.Set(rules)
+		openKey(KEY_SPAN + #rules)
+
+		if scroller and rulesBody then
+			local y = rulesBody.AbsolutePosition.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y
+
+			scroller.CanvasPosition = Vector2.new(0, math.max(y, 0))
+		end
+	end
+
+	--[[ @return boolean -- whether the sticky Add rule bar shows ]]
+	local function footerOn(): boolean
+		return tab() == "Themes" and rulesOpen()
+	end
 
 	--[[
 		@param name () -> string
@@ -1239,8 +1266,28 @@ local function Panel(
 			BackgroundColor3 = BACKGROUND,
 			BorderSizePixel = 0,
 			tabBar(),
+			create("TextButton")({
+				Size = UDim2.new(1, -12, 0, FOOTER - 12),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -6),
+				BackgroundColor3 = ACCENT,
+				Text = "+ Add rule",
+				TextColor3 = TEXT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansBold,
+				Visible = footerOn,
+				ZIndex = 5,
+				Activated = addRule,
+				corner(6),
+				sheen(190),
+			}),
 			create("ScrollingFrame")({
-				Size = UDim2.new(1, 0, 1, -34),
+				vide.action(function(instance: Instance)
+					scroller = instance :: ScrollingFrame
+				end),
+				Size = function()
+					return UDim2.new(1, 0, 1, -34 - (if footerOn() then FOOTER else 0))
+				end,
 				Position = UDim2.fromOffset(0, 34),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
@@ -1254,21 +1301,16 @@ local function Panel(
 				page("Themes", {
 					section("Themes", themeList()),
 					section("Theme rules", {
+						vide.action(function(instance: Instance)
+							rulesBody = instance :: GuiObject
+						end),
 						label(function()
-							local theme, builtin = activeTheme()
+							local theme = activeTheme()
 
-							if not theme then
-								return "No theme is on"
-							end
-
-							return if builtin then `{theme.Name}: built in, Duplicate to edit` else theme.Name
+							return `{if theme then theme.Name else "No theme"}: rules marked Yours come first, for every theme`
 						end, MUTED),
-						table.unpack(ruleList(themeEditor)),
-					}),
-					section("Your rules", {
-						label("Checked before every theme, top first. Saved in your plugin, not the place.", MUTED),
-						table.unpack(ruleList(mineEditor)),
-					}),
+						table.unpack(ruleList({ mineEditor, themeEditor }, openKey)),
+					}, rulesOpen),
 				}),
 
 				page("Settings", {
