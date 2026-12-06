@@ -141,6 +141,13 @@ end
 ]=]
 local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	local query = vide.source("")
+
+	--[[ @return boolean -- whether the search box holds an image id to use as it is ]]
+	local function pasted(): boolean
+		local id = Rules.CleanIcon(query())
+
+		return id ~= nil and (#id >= 5 or string.sub(id, 1, 11) == "rbxasset://")
+	end
 	local words = vide.derive(function()
 		return Rules.Words(query())
 	end)
@@ -211,7 +218,11 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 		stroke(),
 		padding(Style.Space.M, Style.Space.M),
 		list(Style.Space.M),
-		Kit.SearchBox(query, "Search icons or paste an image id"),
+		Kit.SearchBox(query, "Search icons or paste an image id", function()
+			if pasted() then
+				pick(Rules.CleanIcon(query()))
+			end
+		end),
 		create("TextButton")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundColor3 = CARD,
@@ -222,11 +233,7 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			TextSize = Style.Size.Body,
 			Font = Enum.Font.BuilderSansMedium,
 			LayoutOrder = nextOrder(),
-			Visible = function()
-				local id = Rules.CleanIcon(query())
-
-				return id ~= nil and (#id >= 5 or string.sub(id, 1, 11) == "rbxasset://")
-			end,
+			Visible = pasted,
 			Activated = function()
 				pick(Rules.CleanIcon(query()))
 			end,

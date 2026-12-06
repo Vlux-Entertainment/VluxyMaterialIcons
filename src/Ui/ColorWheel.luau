@@ -65,7 +65,7 @@ local function isPress(input: InputObject): boolean
 end
 
 --[=[
-	@param hex () -> string -- the color now, as RRGGBB; read once when the wheel opens
+	@param hex () -> string -- the color now, as RRGGBB; the wheel follows it while nothing is dragged
 	@param commit (hex: string) -> () -- called with RRGGBB when a drag ends
 	@param order number -- LayoutOrder
 	@return Frame
@@ -75,6 +75,22 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 	local hue, saturation, value = vide.source(h0), vide.source(s0), vide.source(v0)
 	local dragging: string? = nil
 	local image = drawWheel()
+
+	vide.effect(function()
+		local now = hex()
+
+		if dragging == nil then
+			local ok, color = pcall(Color3.fromHex, now)
+
+			if ok then
+				local h, s, v = color:ToHSV()
+
+				hue(h)
+				saturation(s)
+				value(v)
+			end
+		end
+	end)
 
 	vide.cleanup(function()
 		if image then

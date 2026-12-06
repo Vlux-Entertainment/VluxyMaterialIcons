@@ -327,9 +327,11 @@ end
 
 --[=[
 	@param query vide.Source<string>
+	@param placeholder string?
+	@param onEnter (() -> ())? -- called when Enter is pressed in the box
 	@return TextBox -- writes what is typed into `query`
 ]=]
-function Kit.SearchBox(query: any, placeholder: string?): any
+function Kit.SearchBox(query: any, placeholder: string?, onEnter: (() -> ())?): any
 	return create("TextBox")({
 		Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 		BackgroundColor3 = Style.Field,
@@ -358,6 +360,14 @@ function Kit.SearchBox(query: any, placeholder: string?): any
 			input:GetPropertyChangedSignal("Text"):Connect(function()
 				query(input.Text)
 			end)
+
+			if onEnter then
+				input.FocusLost:Connect(function(enterPressed: boolean)
+					if enterPressed then
+						onEnter()
+					end
+				end)
+			end
 		end),
 	})
 end

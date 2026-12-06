@@ -35,7 +35,7 @@ end
 	@return number -- blue
 ]=]
 function Hex.ToRgb(hex: string): (number, number, number)
-	local value = tonumber(hex, 16) or 0
+	local value = tonumber((string.gsub(hex, "^#", "")), 16) or 0
 
 	return bit32.rshift(value, 16), bit32.band(bit32.rshift(value, 8), 255), bit32.band(value, 255)
 end
