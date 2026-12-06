@@ -14,7 +14,9 @@ Built:
   Icon sets `ExplorerIconContent` on Folders and Models. Models have no tint, so only icon rules
   touch them. Old values are kept in `VluxyMaterialIcons_PrevIcon` / `_PrevTint`, owned instances are
   marked `VluxyMaterialIcons_Owned`.
-- `src/Ui/Panel.luau`: purple vide panel; each rule row has an "Icon id" field.
+- `src/Ui/Panel.luau`: purple vide panel in the style of a terrain-brush plugin: tabs Themes | Rules |
+  Misc, a big Icons On/Off button, collapsible sections, searchable lists whose rows show a preview
+  (tint + icon), a gear that opens the rule editor and a delete cross. Not yet viewed in Studio.
 
 ## Studio / Rojo-Hub
 

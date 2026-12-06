@@ -2,13 +2,14 @@
 --# selene: allow(mixed_table)
 
 --[=[
-	The dock widget's contents: a row of theme buttons, the rules of the theme that is on, and the
-	user's own rules. Built-in themes show their rules read-only; "Duplicate to edit" copies one into
-	a custom theme. A color is edited as RRGGBB text with a swatch beside it. Experimental.
+	The dock widget's contents: three tabs (Themes, Rules, Misc) over collapsible sections. Lists
+	have a search box; each row shows a preview, and its gear opens the editor under it. Built-in
+	themes are read-only; "Duplicate" copies one into a custom theme.
 
 	@class Panel
 ]=]
 
+local FolderTint = require("../Services/FolderTint")
 local Hex = require("../Pure/Hex")
 local Library = require("../Pure/Library")
 local Lists = require("../Pure/Lists")
@@ -21,11 +22,11 @@ local create = vide.create :: any
 
 local BACKGROUND = Color3.fromRGB(28, 24, 38)
 local CARD = Color3.fromRGB(42, 35, 58)
+local HEADER = Color3.fromRGB(54, 44, 76)
 local FIELD = Color3.fromRGB(22, 18, 31)
 local TEXT = Color3.fromRGB(235, 236, 240)
 local MUTED = Color3.fromRGB(160, 150, 185)
 local ACCENT = Color3.fromRGB(150, 90, 255)
-local DANGER = Color3.fromRGB(235, 80, 80)
 
 local order = 0
 
@@ -155,6 +156,151 @@ local function strip(children: { any }): any
 	})
 end
 
+--[[
+	@param text string
+	@param query string
+	@return boolean -- whether `text` holds `query`, ignoring case; an empty query matches all
+]]
+local function found(text: string, query: string): boolean
+	return query == "" or string.find(string.lower(text), string.lower(query), 1, true) ~= nil
+end
+
+--[[
+	@param text string
+	@param x number -- distance from the right edge
+	@param color any -- Color3 or a source of one
+	@param visible any -- boolean or a source of one
+	@param activated () -> ()
+	@return TextButton -- a square button on the right of a list row
+]]
+local function rowButton(text: string, x: number, color: any, visible: any, activated: () -> ()): any
+	return create("TextButton")({
+		Size = UDim2.fromOffset(32, 32),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -x, 0.5, 0),
+		BackgroundColor3 = color,
+		Text = text,
+		TextColor3 = TEXT,
+		TextSize = 16,
+		Font = Enum.Font.BuilderSansBold,
+		Visible = visible,
+		Activated = activated,
+		corner(4),
+	})
+end
+
+--[[
+	@param color () -> Color3
+	@param icon () -> string? -- an image asset id
+	@return Frame -- the square at the left of a list row: the tint, with the icon over it
+]]
+local function preview(color: () -> Color3, icon: () -> string?): any
+	return create("Frame")({
+		Size = UDim2.fromOffset(32, 32),
+		Position = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = color,
+		corner(4),
+		create("ImageLabel")({
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = function()
+				local id = icon()
+
+				return if id then "rbxassetid://" .. id else ""
+			end,
+		}),
+	})
+end
+
+--[[
+	@param title string
+	@param children { any }
+	@return Frame -- a card with a header bar that folds the children away
+]]
+local function section(title: string, children: { any }): any
+	local open = vide.source(true)
+
+	table.insert(children, list(4))
+	table.insert(children, padding(6, 6))
+
+	return create("Frame")({
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = CARD,
+		LayoutOrder = nextOrder(),
+		corner(4),
+		list(0),
+		create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 30),
+			BackgroundColor3 = HEADER,
+			Text = "",
+			LayoutOrder = 1,
+			Activated = function()
+				open(not open())
+			end,
+			corner(4),
+			padding(10, 0),
+			create("TextLabel")({
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = title,
+				TextColor3 = TEXT,
+				TextSize = 15,
+				Font = Enum.Font.BuilderSansBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			create("TextLabel")({
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = function()
+					return if open() then "▼" else "◀"
+				end,
+				TextColor3 = TEXT,
+				TextSize = 12,
+				Font = Enum.Font.BuilderSans,
+				TextXAlignment = Enum.TextXAlignment.Right,
+			}),
+		}),
+		create("Frame")({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Visible = open,
+			table.unpack(children),
+		}),
+	})
+end
+
+--[[
+	@param query vide.Source<string>
+	@return TextBox -- writes what is typed into `query`
+]]
+local function searchBox(query: any): any
+	return create("TextBox")({
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = FIELD,
+		Text = "",
+		PlaceholderText = "Search...",
+		PlaceholderColor3 = MUTED,
+		TextColor3 = TEXT,
+		TextSize = 13,
+		Font = Enum.Font.BuilderSans,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		LayoutOrder = nextOrder(),
+		corner(4),
+		padding(6, 0),
+		vide.action(function(box: Instance)
+			local input = box :: TextBox
+
+			input:GetPropertyChangedSignal("Text"):Connect(function()
+				query(input.Text)
+			end)
+		end),
+	})
+end
+
 --[=[
 	@interface RuleEditor
 	@within Panel
@@ -168,9 +314,12 @@ type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: (
 	@param editor RuleEditor
 	@param rule () -> Rules.Rule
 	@param index number
-	@return Frame -- three lines for one rule: color and mode, the text and its reorder buttons, the icon
+	@param query () -> string
+	@return Frame -- one rule: preview, text and mode, gear and delete; the gear opens its editor
 ]]
-local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number): any
+local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, query: () -> string): any
+	local open = vide.source(false)
+
 	--[[ Edits one field of this rule, when the list can be edited. ]]
 	local function change(patch: { [string]: any })
 		if not editor.Editable() then
@@ -209,145 +358,211 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	end
 
 	return create("Frame")({
-		Size = UDim2.new(1, 0, 0, 90),
-		BackgroundColor3 = CARD,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = function()
+			return if open() then HEADER else BACKGROUND
+		end,
 		LayoutOrder = index,
-		corner(6),
-		padding(6, 5),
+		Visible = function()
+			return found(rule().Text, query())
+		end,
+		corner(4),
 		list(4),
-		strip({
-			create("Frame")({
-				Size = UDim2.fromOffset(24, 24),
-				BackgroundColor3 = swatch,
-				LayoutOrder = nextOrder(),
-				corner(5),
-			}),
-			field(
-				function()
-					return rule().Hex
-				end,
-				70,
-				function(text)
-					local hex = Hex.Parse(text)
-
-					if hex then
-						change({ Hex = hex })
-					end
-				end
-			),
-			button({
-				Text = function()
-					return rule().Mode
-				end,
-				Width = 84,
-				Color = FIELD,
-				Activated = function()
-					change({ Mode = nextMode() })
-				end,
-			}),
-			button({
-				Text = "Aa",
-				Width = 28,
-				Color = function()
-					return if rule().CaseSensitive then ACCENT else FIELD
-				end,
-				Activated = function()
-					change({ CaseSensitive = if rule().CaseSensitive then false else true })
-				end,
-			}),
-		}),
-		strip({
-			field(
-				function()
-					return rule().Text
-				end,
-				150,
-				function(text)
-					change({ Text = text })
-				end
-			),
-			button({
-				Text = "▲",
-				Width = 24,
-				Color = FIELD,
-				Activated = function()
-					shift(-1)
-				end,
-			}),
-			button({
-				Text = "▼",
-				Width = 24,
-				Color = FIELD,
-				Activated = function()
-					shift(1)
-				end,
-			}),
-			button({
-				Text = "✕",
-				Width = 24,
-				Color = DANGER,
-				Activated = function()
-					shift(0)
-				end,
-			}),
-		}),
-		strip({
+		create("Frame")({
+			Size = UDim2.new(1, 0, 0, 40),
+			BackgroundTransparency = 1,
+			LayoutOrder = 1,
+			preview(swatch, function()
+				return rule().Icon
+			end),
 			create("TextLabel")({
-				Size = UDim2.fromOffset(52, 24),
+				Size = UDim2.new(1, -124, 0, 20),
+				Position = UDim2.fromOffset(44, 2),
 				BackgroundTransparency = 1,
-				Text = "Icon id",
-				TextColor3 = MUTED,
-				TextSize = 14,
-				Font = Enum.Font.BuilderSansMedium,
-				LayoutOrder = nextOrder(),
-			}),
-			field(
-				function()
-					return rule().Icon or ""
+				Text = function()
+					return if rule().Text == "" then "(empty)" else rule().Text
 				end,
-				150,
-				function(text)
-					change({ Icon = string.match(text, "%d+") or false })
+				TextColor3 = TEXT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+			create("TextLabel")({
+				Size = UDim2.new(1, -124, 0, 16),
+				Position = UDim2.fromOffset(44, 21),
+				BackgroundTransparency = 1,
+				Text = function()
+					return rule().Mode .. (if rule().CaseSensitive then " · Aa" else "")
+				end,
+				TextColor3 = MUTED,
+				TextSize = 12,
+				Font = Enum.Font.BuilderSans,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			rowButton(
+				"⚙",
+				40,
+				function()
+					return if open() then ACCENT else CARD
+				end,
+				editor.Editable,
+				function()
+					open(not open())
 				end
 			),
+			rowButton("✕", 4, CARD, editor.Editable, function()
+				shift(0)
+			end),
+		}),
+		create("Frame")({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Visible = function()
+				return open() and editor.Editable()
+			end,
+			padding(6, 4),
+			list(4),
+			strip({
+				create("Frame")({
+					Size = UDim2.fromOffset(24, 24),
+					BackgroundColor3 = swatch,
+					LayoutOrder = nextOrder(),
+					corner(4),
+				}),
+				field(
+					function()
+						return rule().Hex
+					end,
+					70,
+					function(text)
+						local hex = Hex.Parse(text)
+
+						if hex then
+							change({ Hex = hex })
+						end
+					end
+				),
+				button({
+					Text = function()
+						return rule().Mode
+					end,
+					Width = 84,
+					Color = FIELD,
+					Activated = function()
+						change({ Mode = nextMode() })
+					end,
+				}),
+				button({
+					Text = "Aa",
+					Width = 28,
+					Color = function()
+						return if rule().CaseSensitive then ACCENT else FIELD
+					end,
+					Activated = function()
+						change({ CaseSensitive = if rule().CaseSensitive then false else true })
+					end,
+				}),
+			}),
+			strip({
+				field(
+					function()
+						return rule().Text
+					end,
+					150,
+					function(text)
+						change({ Text = text })
+					end
+				),
+				button({
+					Text = "▲",
+					Width = 24,
+					Color = FIELD,
+					Activated = function()
+						shift(-1)
+					end,
+				}),
+				button({
+					Text = "▼",
+					Width = 24,
+					Color = FIELD,
+					Activated = function()
+						shift(1)
+					end,
+				}),
+			}),
+			strip({
+				create("TextLabel")({
+					Size = UDim2.fromOffset(52, 24),
+					BackgroundTransparency = 1,
+					Text = "Icon id",
+					TextColor3 = MUTED,
+					TextSize = 14,
+					Font = Enum.Font.BuilderSansMedium,
+					LayoutOrder = nextOrder(),
+				}),
+				field(
+					function()
+						return rule().Icon or ""
+					end,
+					150,
+					function(text)
+						change({ Icon = string.match(text, "%d+") or false })
+					end
+				),
+			}),
 		}),
 	})
 end
 
 --[[
 	@param editor RuleEditor
-	@return Frame -- the rules of one list, with an "Add rule" button while it can be edited
+	@return { any } -- a search box, the rules, and an "Add rule" button while the list can be edited
 ]]
-local function ruleList(editor: RuleEditor): any
-	return create("Frame")({
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		LayoutOrder = nextOrder(),
-		list(4),
-		vide.indexes(editor.Rules, function(rule: () -> Rules.Rule, index: number)
-			return ruleRow(editor, rule, index)
-		end),
-		button({
-			Text = "Add rule",
-			Color = ACCENT,
-			Order = 100000,
-			Visible = editor.Editable,
-			Activated = function()
-				editor.Set(Lists.Add(editor.Rules(), Library.NewRule()))
-			end,
+local function ruleList(editor: RuleEditor): { any }
+	local query = vide.source("")
+
+	return {
+		searchBox(query),
+		create("Frame")({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = FIELD,
+			LayoutOrder = nextOrder(),
+			corner(4),
+			padding(4, 4),
+			list(4),
+			vide.indexes(editor.Rules, function(rule: () -> Rules.Rule, index: number)
+				return ruleRow(editor, rule, index, query)
+			end),
 		}),
-	})
+		strip({
+			button({
+				Text = "Add rule",
+				Color = ACCENT,
+				Visible = editor.Editable,
+				Activated = function()
+					editor.Set(Lists.Add(editor.Rules(), Library.NewRule()))
+				end,
+			}),
+		}),
+	}
 end
 
 --[=[
 	Builds the panel and mounts it into the widget.
 
 	@param store Store.Store
+	@param tint FolderTint.FolderTint -- for the on/off button and Reapply
 	@param widget DockWidgetPluginGui
 	@return () -> () -- unmounts it
 ]=]
-local function Panel(store: Store.Store, widget: DockWidgetPluginGui): () -> ()
+local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: DockWidgetPluginGui): () -> ()
+	local tab = vide.source("Themes")
+
 	--[[ @return Library.Library -- the current values, read reactively ]]
 	local function current(): Library.Library
 		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine() }
@@ -386,19 +601,22 @@ local function Panel(store: Store.Store, widget: DockWidgetPluginGui): () -> ()
 		Store.Save(store)
 	end
 
-	--[[ Deletes the custom theme that is on. ]]
-	local function deleteCustom()
-		local active = store.Active()
+	--[[ Deletes the custom theme called `name`, and turns it off if it was on. ]]
+	local function deleteCustom(name: string)
 		local kept = {}
 
 		for _, theme in store.Custom() do
-			if theme.Name ~= active then
+			if theme.Name ~= name then
 				table.insert(kept, theme)
 			end
 		end
 
 		store.Custom(kept)
-		store.Active("")
+
+		if store.Active() == name then
+			store.Active("")
+		end
+
 		Store.Save(store)
 	end
 
@@ -433,64 +651,96 @@ local function Panel(store: Store.Store, widget: DockWidgetPluginGui): () -> ()
 		end,
 	}
 
-	local function ui(): any
-		return create("ScrollingFrame")({
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = BACKGROUND,
-			BorderSizePixel = 0,
-			CanvasSize = UDim2.fromScale(0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = 6,
-			padding(8, 8),
-			list(6),
+	--[[
+		@param name () -> string
+		@param index number
+		@param query () -> string
+		@return TextButton -- one theme; click turns it on or off, the cross deletes a custom one
+	]]
+	local function themeRow(name: () -> string, index: number, query: () -> string): any
+		local function on(): boolean
+			return store.Active() == name()
+		end
 
-			label("Theme", MUTED),
+		local function first(): Rules.Rule?
+			local theme = Library.Find(current(), name())
+
+			return if theme then theme.Rules[1] else nil
+		end
+
+		return create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 40),
+			BackgroundColor3 = function()
+				return if on() then ACCENT else BACKGROUND
+			end,
+			Text = "",
+			LayoutOrder = index,
+			Visible = function()
+				return found(name(), query())
+			end,
+			Activated = function()
+				pick(name())
+			end,
+			corner(4),
+			preview(function()
+				local rule = first()
+				local r, g, b = Hex.ToRgb(if rule then rule.Hex else "A090B9")
+
+				return Color3.fromRGB(r, g, b)
+			end, function()
+				local rule = first()
+
+				return if rule then rule.Icon else nil
+			end),
+			create("TextLabel")({
+				Size = UDim2.new(1, -124, 1, 0),
+				Position = UDim2.fromOffset(44, 0),
+				BackgroundTransparency = 1,
+				Text = name,
+				TextColor3 = TEXT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}),
+			rowButton("✕", 4, CARD, function()
+				local _, builtin = Library.Find(current(), name())
+
+				return not builtin
+			end, function()
+				deleteCustom(name())
+			end),
+		})
+	end
+
+	--[[ @return { any } -- a search box, the themes, and the New theme and Duplicate buttons ]]
+	local function themeList(): { any }
+		local query = vide.source("")
+
+		return {
+			searchBox(query),
 			create("Frame")({
 				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
+				BackgroundColor3 = FIELD,
 				LayoutOrder = nextOrder(),
-				create("UIListLayout")({
-					Padding = UDim.new(0, 4),
-					FillDirection = Enum.FillDirection.Horizontal,
-					Wraps = true,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
+				corner(4),
+				padding(4, 4),
+				list(4),
 				vide.indexes(names, function(name: () -> string, index: number)
-					return button({
-						Text = name,
-						Order = index,
-						Color = function()
-							return if store.Active() == name() then ACCENT else CARD
-						end,
-						Activated = function()
-							pick(name())
-						end,
-					})
+					return themeRow(name, index, query)
 				end),
+			}),
+			strip({
 				button({
-					Text = "+ New theme",
-					Color = FIELD,
-					Order = 100000,
+					Text = "New theme",
+					Color = ACCENT,
 					Activated = function()
 						makeCustom(false)
 					end,
 				}),
-			}),
-
-			label(function()
-				local theme, builtin = activeTheme()
-
-				if not theme then
-					return "No theme is on"
-				end
-
-				return if builtin then `{theme.Name} (built in, read only)` else `{theme.Name} (custom)`
-			end, MUTED),
-			strip({
 				button({
-					Text = "Duplicate to edit",
-					Order = 1,
+					Text = "Duplicate",
 					Visible = function()
 						return activeTheme() ~= nil
 					end,
@@ -498,18 +748,164 @@ local function Panel(store: Store.Store, widget: DockWidgetPluginGui): () -> ()
 						makeCustom(true)
 					end,
 				}),
-				button({
-					Text = "Delete theme",
-					Color = DANGER,
-					Order = 2,
-					Visible = customOn,
-					Activated = deleteCustom,
+			}),
+		}
+	end
+
+	--[[ @return TextButton -- the big on/off button at the top of the Themes tab ]]
+	local function powerButton(): any
+		return create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 64),
+			BackgroundColor3 = function()
+				return if tint.Enabled() then ACCENT else CARD
+			end,
+			Text = "",
+			LayoutOrder = nextOrder(),
+			Activated = function()
+				tint.Enabled(not tint.Enabled())
+			end,
+			corner(4),
+			create("TextLabel")({
+				Size = UDim2.new(1, 0, 0, 30),
+				Position = UDim2.fromOffset(0, 6),
+				BackgroundTransparency = 1,
+				Text = "◆",
+				TextColor3 = TEXT,
+				TextSize = 26,
+				Font = Enum.Font.BuilderSansBold,
+			}),
+			create("TextLabel")({
+				Size = UDim2.new(1, 0, 0, 20),
+				Position = UDim2.fromOffset(0, 38),
+				BackgroundTransparency = 1,
+				Text = function()
+					return if tint.Enabled() then "Icons On" else "Icons Off"
+				end,
+				TextColor3 = TEXT,
+				TextSize = 14,
+				Font = Enum.Font.BuilderSansMedium,
+			}),
+		})
+	end
+
+	--[[
+		@param name string
+		@param children { any }
+		@return Frame -- one tab's contents, shown while that tab is picked
+	]]
+	local function page(name: string, children: { any }): any
+		table.insert(children, list(6))
+
+		return create("Frame")({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Visible = function()
+				return tab() == name
+			end,
+			table.unpack(children),
+		})
+	end
+
+	--[[ @return Frame -- the tab buttons, with an accent line under the picked one ]]
+	local function tabBar(): any
+		local buttons: { any } = { list(0, true) }
+
+		for index, name in { "Themes", "Rules", "Misc" } do
+			table.insert(
+				buttons,
+				create("TextButton")({
+					Size = UDim2.fromScale(1 / 3, 1),
+					BackgroundColor3 = function()
+						return if tab() == name then BACKGROUND else FIELD
+					end,
+					BorderSizePixel = 0,
+					Text = name,
+					TextColor3 = function()
+						return if tab() == name then TEXT else MUTED
+					end,
+					TextSize = 15,
+					Font = Enum.Font.BuilderSansBold,
+					LayoutOrder = index,
+					Activated = function()
+						tab(name)
+					end,
+					create("Frame")({
+						Size = UDim2.new(1, 0, 0, 3),
+						Position = UDim2.new(0, 0, 1, -3),
+						BackgroundColor3 = ACCENT,
+						BorderSizePixel = 0,
+						Visible = function()
+							return tab() == name
+						end,
+					}),
+				})
+			)
+		end
+
+		return create("Frame")({
+			Size = UDim2.new(1, 0, 0, 34),
+			BackgroundColor3 = FIELD,
+			BorderSizePixel = 0,
+			table.unpack(buttons),
+		})
+	end
+
+	local function ui(): any
+		return create("Frame")({
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = BACKGROUND,
+			BorderSizePixel = 0,
+			tabBar(),
+			create("ScrollingFrame")({
+				Size = UDim2.new(1, 0, 1, -34),
+				Position = UDim2.fromOffset(0, 34),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				CanvasSize = UDim2.fromScale(0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollBarThickness = 6,
+				ScrollBarImageColor3 = ACCENT,
+				padding(6, 6),
+				list(0),
+
+				page("Themes", {
+					powerButton(),
+					section("Themes", themeList()),
+					section("Theme rules", {
+						label(function()
+							local theme, builtin = activeTheme()
+
+							if not theme then
+								return "No theme is on"
+							end
+
+							return if builtin then `{theme.Name}: built in, Duplicate to edit` else theme.Name
+						end, MUTED),
+						table.unpack(ruleList(themeEditor)),
+					}),
+				}),
+
+				page("Rules", {
+					section("My rules", {
+						label("Checked before the theme, top first", MUTED),
+						table.unpack(ruleList(mineEditor)),
+					}),
+				}),
+
+				page("Misc", {
+					section("General", {
+						label("Run this after a big paste or import", MUTED),
+						strip({
+							button({
+								Text = "Reapply to every folder and model",
+								Activated = tint.Reapply,
+							}),
+						}),
+					}),
 				}),
 			}),
-			ruleList(themeEditor),
-
-			label("My rules (always above the theme)", MUTED),
-			ruleList(mineEditor),
 		})
 	end
 

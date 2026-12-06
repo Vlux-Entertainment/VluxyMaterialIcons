@@ -41,7 +41,7 @@ local store = Store.new(plugin)
 local tint = FolderTint.new(store)
 
 trove:Add(tint.Destroy)
-trove:Add(Panel(store, widget))
+trove:Add(Panel(store, tint, widget))
 
 trove:Connect(button.Click, function()
 	widget.Enabled = not widget.Enabled
