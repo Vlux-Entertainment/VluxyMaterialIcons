@@ -1135,12 +1135,14 @@ local function Panel(
 			end, function()
 				deleteCustom(name())
 			end),
+			rowButton("Copy", 4, CARD, builtin, function()
+				pick(name())
+				makeCustom(true)
+			end),
 			create("TextButton")({
 				Size = UDim2.fromOffset(64, 32),
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = function()
-					return UDim2.new(1, if builtin() then -4 else -40, 0.5, 0)
-				end,
+				Position = UDim2.new(1, -40, 0.5, 0),
 				BackgroundColor3 = ACCENT,
 				Text = function()
 					return if applied() then "Applied" else "Apply"
@@ -1182,15 +1184,6 @@ local function Panel(
 					Color = ACCENT,
 					Activated = function()
 						makeCustom(false)
-					end,
-				}),
-				button({
-					Text = "Duplicate",
-					Visible = function()
-						return activeTheme() ~= nil
-					end,
-					Activated = function()
-						makeCustom(true)
 					end,
 				}),
 			}),
