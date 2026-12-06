@@ -393,7 +393,7 @@ end
 	@return Frame -- a folding "Names" list: one chip per name with a remove button, and a box to add more
 ]]
 local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> ()): any
-	local open = vide.source(false)
+	local open = vide.source(true)
 
 	local function names(): { string }
 		return split(rule().Text)
