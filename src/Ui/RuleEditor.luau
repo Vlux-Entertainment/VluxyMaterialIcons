@@ -209,6 +209,14 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	end
 	local picking = vide.source(false)
 	local pickingIcon = vide.source(false)
+
+	vide.effect(function()
+		if not open() then
+			-- a closed editor forgets its wheel and picker, so a rule that later takes this row starts clean
+			picking(false)
+			pickingIcon(false)
+		end
+	end)
 	local tagWidth = vide.source(0)
 
 	--[[ @return boolean -- whether the move and delete buttons show ]]

@@ -144,7 +144,9 @@ local function Panel(
 			themeEditor.Set(rules)
 		end
 
-		openKey(KEY_SPAN + 1)
+		-- close first, so the new rule opens fresh (no wheel or picker carried over)
+		openKey(0)
+		task.defer(openKey, KEY_SPAN + 1)
 
 		local frame = scroller
 
