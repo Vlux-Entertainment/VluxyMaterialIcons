@@ -35,6 +35,10 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
   Empty (`Content.none`) shows the normal class icon.
 - `IconTint` (release 738) is Folder-only; only the hue is used.
 
+- Interface Tools 2 (installed plugin 4500377880) holds 957 Google Material Icons on 15 public sprite
+  sheets (96 px cells). `src/Ui/Icons.luau` maps the few the panel uses. Sheets can't feed
+  `ExplorerIconContent` (one whole image), so Explorer icons still need single uploads.
+
 ## Next
 
 1. In Studio: check both properties write as expected and view the panel.

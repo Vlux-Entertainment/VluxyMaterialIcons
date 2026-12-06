@@ -12,6 +12,7 @@
 local ColorWheel = require("./ColorWheel")
 local FolderTint = require("../Services/FolderTint")
 local Hex = require("../Pure/Hex")
+local Icon = require("./Icons")
 local Library = require("../Pure/Library")
 local Lists = require("../Pure/Lists")
 local Rules = require("../Pure/Rules")
@@ -195,26 +196,28 @@ local function found(text: string, query: string): boolean
 end
 
 --[[
-	@param text string
+	@param icon string -- an Icons name
 	@param x number -- distance from the right edge
 	@param color any -- Color3 or a source of one
 	@param visible any -- boolean or a source of one
 	@param activated () -> ()
 	@return TextButton -- a square button on the right of a list row
 ]]
-local function rowButton(text: string, x: number, color: any, visible: any, activated: () -> ()): any
+local function rowButton(icon: string, x: number, color: any, visible: any, activated: () -> ()): any
 	return create("TextButton")({
 		Size = UDim2.fromOffset(32, 32),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -x, 0.5, 0),
 		BackgroundColor3 = color,
-		Text = text,
-		TextColor3 = TEXT,
-		TextSize = 16,
-		Font = Enum.Font.BuilderSansBold,
+		Text = "",
 		Visible = visible,
 		Activated = activated,
 		corner(4),
+		Icon(icon, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			ImageColor3 = TEXT,
+		}),
 	})
 end
 
@@ -279,16 +282,13 @@ local function section(title: string, children: { any }): any
 				Font = Enum.Font.BuilderSansBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
-			create("TextLabel")({
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				Text = function()
-					return if open() then "▼" else "◀"
-				end,
-				TextColor3 = TEXT,
-				TextSize = 12,
-				Font = Enum.Font.BuilderSans,
-				TextXAlignment = Enum.TextXAlignment.Right,
+			Icon(function()
+				return if open() then "ExpandMore" else "ChevronRight"
+			end, {
+				Size = UDim2.fromOffset(20, 20),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, 0.5),
+				ImageColor3 = MUTED,
 			}),
 		}),
 		create("Frame")({
@@ -321,7 +321,13 @@ local function searchBox(query: any): any
 		LayoutOrder = nextOrder(),
 		corner(4),
 		stroke(),
-		padding(6, 0),
+		create("UIPadding")({ PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, 6) }),
+		Icon("Search", {
+			Size = UDim2.fromOffset(16, 16),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -21, 0.5, 0),
+			ImageColor3 = MUTED,
+		}),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
 
@@ -437,7 +443,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 			rowButton(
-				"⚙",
+				"Settings",
 				40,
 				function()
 					return if open() then ACCENT else CARD
@@ -447,7 +453,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					open(not open())
 				end
 			),
-			rowButton("✕", 4, CARD, editor.Editable, function()
+			rowButton("Delete", 4, CARD, editor.Editable, function()
 				shift(0)
 			end),
 		}),
@@ -777,7 +783,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
-			rowButton("✕", 4, CARD, function()
+			rowButton("Delete", 4, CARD, function()
 				local _, builtin = Library.Find(current(), name())
 
 				return not builtin
@@ -865,11 +871,14 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 					Position = UDim2.fromOffset(12, 12),
 					BackgroundColor3 = Color3.new(1, 1, 1),
 					BackgroundTransparency = 0.88,
-					Text = "◆",
-					TextColor3 = TEXT,
-					TextSize = 20,
-					Font = Enum.Font.BuilderSansBold,
+					Text = "",
 					corner(20),
+					Icon("Power", {
+						Size = UDim2.fromOffset(24, 24),
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						ImageColor3 = TEXT,
+					}),
 				}),
 				create("TextLabel")({
 					Size = UDim2.new(1, -130, 0, 20),
