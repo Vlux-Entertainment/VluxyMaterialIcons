@@ -47,6 +47,7 @@ local SWATCH = 20
 local TEXT_X = Style.Space.M + SWATCH + Style.Space.M
 local HEADER_HEIGHT = Style.Space.L + BUTTON + Style.Space.S
 local SEARCH_AFTER = 8
+local APPLY_WIDTH = 72
 local SHOWN_NAMES: { [string]: string } =
 	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
 local KIND_HINTS = {
@@ -1049,7 +1050,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 							AnchorPoint = Vector2.new(0.5, 0.5),
 							Position = UDim2.fromScale(0.5, 0.5),
 							ImageColor3 = MUTED,
-							ImageTransparency = 0.5,
+							ImageTransparency = 0.2,
 							Visible = function()
 								return rule().Icon == nil
 							end,
@@ -1702,6 +1703,13 @@ local function Panel(
 		}
 		local applyHovered = vide.source(false)
 
+		--[[ @return UDim2 -- a text line's width: the row less the swatch and only the buttons showing ]]
+		local function textWidth(height: number): UDim2
+			local reserve = packedX(buttonSlots, 3) + (if on() then APPLY_WIDTH + BUTTON_GAP else 0)
+
+			return UDim2.new(1, -(TEXT_X + reserve), 0, height)
+		end
+
 		return create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = function()
@@ -1752,7 +1760,9 @@ local function Panel(
 				return if rule then rule.Icon else nil
 			end),
 			create("TextBox")({
-				Size = UDim2.new(1, -200, 0, 20),
+				Size = function()
+					return textWidth(20)
+				end,
 				Position = UDim2.fromOffset(TEXT_X, 2),
 				BackgroundTransparency = 1,
 				Visible = function()
@@ -1775,7 +1785,9 @@ local function Panel(
 				end),
 			}),
 			create("TextLabel")({
-				Size = UDim2.new(1, -200, 0, 20),
+				Size = function()
+					return textWidth(20)
+				end,
 				Position = function()
 					return UDim2.fromOffset(TEXT_X, if none() then 10 else 2)
 				end,
@@ -1801,8 +1813,11 @@ local function Panel(
 				end),
 			}),
 			create("TextLabel")({
-				Size = UDim2.new(1, -200, 0, 16),
+				Size = function()
+					return textWidth(16)
+				end,
 				Position = UDim2.fromOffset(TEXT_X, 21),
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				BackgroundTransparency = 1,
 				Visible = function()
 					return not none()
@@ -1858,7 +1873,7 @@ local function Panel(
 				makeCustom(true)
 			end, "Copy to edit"),
 			create("TextButton")({
-				Size = UDim2.fromOffset(72, Style.Height.Inline),
+				Size = UDim2.fromOffset(APPLY_WIDTH, Style.Height.Inline),
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = function()
 					return UDim2.new(1, -packedX(buttonSlots, 3), 0.5, 0)
