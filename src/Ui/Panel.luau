@@ -4,7 +4,7 @@
 --[=[
 	The dock widget's contents: three tabs (Themes, Rules, Misc) over collapsible sections. Lists
 	have a search box; each row shows a preview, and its gear opens the editor under it. Built-in
-	themes are read-only; "Duplicate" copies one into a custom theme.
+	themes are read-only; their Copy button makes an editable custom theme.
 
 	@class Panel
 ]=]
@@ -1162,7 +1162,7 @@ local function Panel(
 		})
 	end
 
-	--[[ @return { any } -- a search box, the themes, and the New theme and Duplicate buttons ]]
+	--[[ @return { any } -- a search box, the themes, and the New theme button ]]
 	local function themeList(): { any }
 		local query = vide.source("")
 
@@ -1366,7 +1366,7 @@ local function Panel(
 								})
 							end),
 						}),
-						label("No custom themes yet: duplicate one first", MUTED, function()
+						label("No custom themes yet: copy one first", MUTED, function()
 							return #store.Custom() == 0
 						end),
 						strip({
