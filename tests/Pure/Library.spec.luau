@@ -49,7 +49,7 @@ return {
 			Custom = {
 				{ Name = "A", Rules = { { Text = "x", Hex = "#abc" }, { Text = "y", Hex = "zzz" }, 5 } },
 				{ Name = "A", Rules = {} },
-				{ Name = "Project", Rules = {} },
+				{ Name = "Standard", Rules = {} },
 			},
 		})
 
@@ -61,7 +61,7 @@ return {
 
 	["the user's keyword rule beats the theme's rule"] = function(expect)
 		local library = Library.Load({
-			Active = "Project",
+			Active = "Standard",
 			Mine = { { Text = "Scri", Hex = "112233", Mode = "StartsWith" } },
 		})
 
