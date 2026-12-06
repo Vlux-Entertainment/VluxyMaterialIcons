@@ -34,6 +34,7 @@ local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, fals
 local widget = plugin:CreateDockWidgetPluginGuiAsync(WIDGET_ID, info)
 
 widget.Title = "Vluxy Material Icons"
+widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local store = Store.new(plugin)
 local tint = FolderTint.new(store)

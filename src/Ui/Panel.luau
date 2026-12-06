@@ -471,8 +471,8 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 					BackgroundColor3 = HEADER,
 					LayoutOrder = index,
 					corner(12),
-					create("UIPadding")({ PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 2) }),
-					list(2, true),
+					create("UIPadding")({ PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 4) }),
+					list(6, true),
 					create("TextLabel")({
 						Size = UDim2.fromScale(0, 1),
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -1028,19 +1028,22 @@ local function Panel(
 	local rulesOpen = vide.source(true)
 	local openKey = vide.source(0)
 	local scroller: ScrollingFrame? = nil
-	local rulesBody: GuiObject? = nil
 
-	--[[ Adds a rule to the custom theme that is picked, opens its editor and scrolls up to the rules. ]]
+	--[[ Adds a rule to the end of the custom theme that is picked, opens its editor and scrolls down to it. ]]
 	local function addRule()
 		local rules = Lists.Add(themeEditor.Rules(), Library.NewRule())
 
 		themeEditor.Set(rules)
 		openKey(2 * KEY_SPAN + #rules)
 
-		if scroller and rulesBody then
-			local y = rulesBody.AbsolutePosition.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y
+		local frame = scroller
 
-			scroller.CanvasPosition = Vector2.new(0, math.max(y, 0))
+		if frame then
+			task.defer(function()
+				task.wait()
+				frame.CanvasPosition =
+					Vector2.new(0, math.max(frame.AbsoluteCanvasSize.Y - frame.AbsoluteWindowSize.Y, 0))
+			end)
 		end
 	end
 
@@ -1079,7 +1082,7 @@ local function Panel(
 			local theme = Library.Find(current(), name())
 			local count = if theme then #theme.Rules else 0
 
-			return `{count} rules · {Library.Kind(current(), name())}`
+			return `{count} rule{if count == 1 then "" else "s"} · {Library.Kind(current(), name())}`
 		end
 
 		return create("TextButton")({
@@ -1295,9 +1298,6 @@ local function Panel(
 				page("Themes", {
 					section("Themes", themeList()),
 					section("Theme rules", {
-						vide.action(function(instance: Instance)
-							rulesBody = instance :: GuiObject
-						end),
 						label(function()
 							local theme = activeTheme()
 

@@ -269,7 +269,6 @@ function Controls.Dropdown(props: DropdownProps): any
 		Position = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Style.Field,
-		ZIndex = 2,
 		corner(5),
 		create("UIStroke")({
 			Color = function()
