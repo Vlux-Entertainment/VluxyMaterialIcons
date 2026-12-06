@@ -16,11 +16,14 @@ local Themes = require("./Themes")
 --[=[
 	@interface Library
 	@within Library
-	.Active string -- the theme that is on; "" for none
+	.Active string -- the picked theme
 	.Custom { Themes.Theme }
 	.Mine { Rules.Rule } -- the user's own rules
+	.Place { Themes.Theme }? -- read-only presets saved in the open place, names ending " (place)"
 ]=]
-export type Library = { Active: string, Custom: { Themes.Theme }, Mine: { Rules.Rule } }
+export type Library = { Active: string, Custom: { Themes.Theme }, Mine: { Rules.Rule }, Place: { Themes.Theme }? }
+
+local PLACE_SUFFIX = " (place)"
 
 local MODES = { Words = true, Strict = true, Contains = true, StartsWith = true, EndsWith = true }
 
@@ -137,7 +140,55 @@ function Library.Find(library: Library, name: string): (Themes.Theme?, boolean)
 		end
 	end
 
+	for _, theme in library.Place or {} :: { Themes.Theme } do
+		if theme.Name == name then
+			return theme, true
+		end
+	end
+
 	return nil, false
+end
+
+--[=[
+	@param library Library
+	@param name string
+	@return string -- "Built in", "Custom" or "Place", for the theme list
+]=]
+function Library.Kind(library: Library, name: string): string
+	local theme, readOnly = Library.Find(library, name)
+
+	if theme and readOnly and not Themes.FindBuiltin(name) then
+		return "Place"
+	end
+
+	return if readOnly then "Built in" else "Custom"
+end
+
+--[=[
+	Reads the presets saved in a place's config. Their names get " (place)" added, so they never
+	clash with the user's own themes.
+
+	@param raw any -- the decoded config, { Themes = { ... } }
+	@return { Themes.Theme }
+]=]
+function Library.LoadPlace(raw: any): { Themes.Theme }
+	local themes = {}
+	local seen: { [string]: boolean } = {}
+
+	if type(raw) == "table" and type(raw.Themes) == "table" then
+		for _, entry in raw.Themes do
+			if type(entry) == "table" and type(entry.Name) == "string" and entry.Name ~= "" then
+				local name = entry.Name .. PLACE_SUFFIX
+
+				if not seen[name] then
+					seen[name] = true
+					table.insert(themes, { Name = name, Rules = loadRules(entry.Rules) })
+				end
+			end
+		end
+	end
+
+	return themes
 end
 
 --[=[
@@ -152,6 +203,10 @@ function Library.Names(library: Library): { string }
 	end
 
 	for _, theme in library.Custom do
+		table.insert(names, theme.Name)
+	end
+
+	for _, theme in library.Place or {} :: { Themes.Theme } do
 		table.insert(names, theme.Name)
 	end
 

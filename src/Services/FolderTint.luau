@@ -48,7 +48,6 @@ local ROOTS = {
 	"Lighting",
 	"SoundService",
 }
-local YIELD_EVERY = 400
 
 local FolderTint = {}
 
@@ -278,7 +277,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 						visited += 1
 
-						if visited % YIELD_EVERY == 0 then
+						if visited % vide.untrack(store.Batch) == 0 then
 							task.wait()
 						end
 					end

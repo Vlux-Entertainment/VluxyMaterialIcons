@@ -20,6 +20,8 @@ local vide = require("../Packages/vide")
 	.Custom vide.Source<{ Themes.Theme }>
 	.Mine vide.Source<{ Rules.Rule }>
 	.Packages vide.Source<boolean> -- whether to style inside package folders too
+	.Batch vide.Source<number> -- folders and models updated per frame while applying
+	.Place vide.Source<{ Themes.Theme }> -- presets saved in the open place; never saved here
 	.Plugin Plugin
 ]=]
 export type Store = {
@@ -27,11 +29,15 @@ export type Store = {
 	Custom: vide.Source<{ Themes.Theme }>,
 	Mine: vide.Source<{ Rules.Rule }>,
 	Packages: vide.Source<boolean>,
+	Batch: vide.Source<number>,
+	Place: vide.Source<{ Themes.Theme }>,
 	Plugin: Plugin,
 }
 
 local KEY = "VluxyMaterialIcons_Library_v1"
 local PACKAGES_KEY = "VluxyMaterialIcons_Packages"
+local BATCH_KEY = "VluxyMaterialIcons_Batch"
+local DEFAULT_BATCH = 400
 
 local Store = {}
 
@@ -47,12 +53,19 @@ function Store.new(plugin: Plugin): Store
 	local packagesOk, packages = pcall(function()
 		return plugin:GetSetting(PACKAGES_KEY)
 	end)
+	local batchOk, batch = pcall(function()
+		return plugin:GetSetting(BATCH_KEY)
+	end)
 
 	return {
 		Active = vide.source(library.Active),
 		Custom = vide.source(library.Custom),
 		Mine = vide.source(library.Mine),
 		Packages = vide.source(packagesOk and packages == true),
+		Batch = vide.source(
+			if batchOk and type(batch) == "number" then math.clamp(batch, 100, 2000) else DEFAULT_BATCH
+		),
+		Place = vide.source({}),
 		Plugin = plugin,
 	}
 end
@@ -63,7 +76,7 @@ end
 ]=]
 function Store.Snapshot(store: Store): Library.Library
 	return vide.untrack(function()
-		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine() }
+		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine(), Place = store.Place() }
 	end)
 end
 
@@ -74,8 +87,11 @@ end
 ]=]
 function Store.Save(store: Store)
 	pcall(function()
-		store.Plugin:SetSetting(KEY, Store.Snapshot(store))
+		local library = Store.Snapshot(store)
+
+		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = library.Custom, Mine = library.Mine })
 		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
+		store.Plugin:SetSetting(BATCH_KEY, vide.untrack(store.Batch))
 	end)
 end
 

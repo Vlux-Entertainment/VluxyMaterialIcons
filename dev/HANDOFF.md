@@ -46,6 +46,11 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
   `assets/folders/`), uploaded 2026-12-06 as Image assets to the Vlux group (34374368) through
   Studio's Open Cloud (`open_cloud_invoke`, `asset:write`). Ids live in `src/Pure/Themes.luau`.
 
+- Settings tab (was Misc) uses `src/Ui/Controls.luau` (Toggle, Slider, Dropdown; colours in
+  `Ui/Style.luau`). Place presets: ticked custom themes are saved as JSON in
+  `ServerStorage.VluxyMaterialIconsConfig` (attribute `VluxyMaterialIcons_Presets`) by
+  `Services/PlaceConfig.luau`; every plugin in that place lists them as "<name> (place)", read-only.
+
 ## Next
 
 Branch `feat/ui-tabs` holds all of this; open a PR to `main` when the user is happy.

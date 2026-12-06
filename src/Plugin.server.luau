@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local FolderTint = require("./Services/FolderTint")
 local Panel = require("./Ui/Panel")
+local PlaceConfig = require("./Services/PlaceConfig")
 local Store = require("./State/Store")
 local Trove = require("./Packages/Trove")
 
@@ -38,7 +39,10 @@ local store = Store.new(plugin)
 local tint = FolderTint.new(store)
 
 trove:Add(tint.Destroy)
-trove:Add(Panel(store, tint, widget))
+local place = PlaceConfig.new(store)
+
+trove:Add(place.Destroy)
+trove:Add(Panel(store, tint, place, widget))
 
 trove:Connect(button.Click, function()
 	widget.Enabled = not widget.Enabled

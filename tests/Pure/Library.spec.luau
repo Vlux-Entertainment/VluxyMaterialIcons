@@ -112,4 +112,17 @@ return {
 		expect.equal(icon("ServerUtils"), "133142077124777")
 		expect.equal(icon("Pure"), icon("Core"))
 	end,
+
+	["place presets load read-only with a suffix"] = function(expect)
+		local place =
+			Library.LoadPlace({ Themes = { { Name = "Ours", Rules = { { Text = "map", Hex = "112233" } } }, 5 } })
+		local library = Library.Load(nil)
+		library.Place = place
+
+		expect.equal(#place, 1)
+		expect.equal(place[1].Name, "Ours (place)")
+		expect.equal(Library.Kind(library, "Ours (place)"), "Place")
+		expect.equal(Library.Kind(library, "MaterialIcons"), "Built in")
+		expect.equal(select(2, Library.Find(library, "Ours (place)")), true)
+	end,
 }

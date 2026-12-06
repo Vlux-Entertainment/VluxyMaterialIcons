@@ -10,27 +10,30 @@
 ]=]
 
 local ColorWheel = require("./ColorWheel")
+local Controls = require("./Controls")
 local FolderTint = require("../Services/FolderTint")
 local Hex = require("../Pure/Hex")
 local Icon = require("./Icons")
 local Library = require("../Pure/Library")
 local Lists = require("../Pure/Lists")
+local PlaceConfig = require("../Services/PlaceConfig")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
+local Style = require("./Style")
 local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
 
-local BACKGROUND = Color3.fromRGB(21, 22, 25)
-local CARD = Color3.fromRGB(28, 30, 34)
-local HEADER = Color3.fromRGB(36, 38, 44)
-local FIELD = Color3.fromRGB(17, 18, 21)
-local STROKE = Color3.fromRGB(44, 46, 52)
-local TEXT = Color3.fromRGB(236, 237, 240)
-local MUTED = Color3.fromRGB(139, 142, 150)
-local ACCENT = Color3.fromRGB(160, 120, 240)
-local DANGER = Color3.fromRGB(220, 70, 70)
+local BACKGROUND = Style.Background
+local CARD = Style.Card
+local HEADER = Style.Header
+local FIELD = Style.Field
+local STROKE = Style.Stroke
+local TEXT = Style.Text
+local MUTED = Style.Muted
+local ACCENT = Style.Accent
+local DANGER = Style.Danger
 local ROW_HEIGHT = 40
 local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
@@ -578,13 +581,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		return Color3.fromRGB(r, g, b)
 	end
 
-	local function nextMode(): string
-		local modes = Library.Modes
-		local at = table.find(modes, rule().Mode) or 1
-
-		return modes[at % #modes + 1]
-	end
-
 	return create("Frame")({
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -683,16 +679,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						end
 					),
 					button({
-						Text = function()
-							return rule().Mode
-						end,
-						Width = 84,
-						Color = FIELD,
-						Activated = function()
-							change({ Mode = nextMode() })
-						end,
-					}),
-					button({
 						Text = "Aa",
 						Width = 28,
 						Color = function()
@@ -718,6 +704,20 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 							shift(1)
 						end,
 					}),
+				}),
+				Controls.Dropdown({
+					Label = "Match",
+					Value = function(mode: string?): string?
+						if mode then
+							change({ Mode = mode })
+
+							return nil
+						end
+
+						return rule().Mode
+					end,
+					Options = Library.Modes,
+					Order = nextOrder(),
 				}),
 				nameList(rule, change),
 				strip({
@@ -892,15 +892,21 @@ end
 
 	@param store Store.Store
 	@param tint FolderTint.FolderTint -- for the Apply button
+	@param place PlaceConfig.PlaceConfig -- to save presets into the place
 	@param widget DockWidgetPluginGui
 	@return () -> () -- unmounts it
 ]=]
-local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: DockWidgetPluginGui): () -> ()
+local function Panel(
+	store: Store.Store,
+	tint: FolderTint.FolderTint,
+	place: PlaceConfig.PlaceConfig,
+	widget: DockWidgetPluginGui
+): () -> ()
 	local tab = vide.source("Themes")
 
 	--[[ @return Library.Library -- the current values, read reactively ]]
 	local function current(): Library.Library
-		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine() }
+		return { Active = store.Active(), Custom = store.Custom(), Mine = store.Mine(), Place = store.Place() }
 	end
 
 	--[[ @return Themes.Theme?, boolean -- the theme that is on, and whether it is built in ]]
@@ -975,6 +981,34 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		end,
 	}
 
+	--[[ Saves the settings to the plugin. ]]
+	local function save()
+		Store.Save(store)
+	end
+
+	local chosen = vide.source({} :: { [string]: boolean })
+
+	for _, theme in vide.untrack(store.Place) do
+		chosen()[(string.gsub(theme.Name, " %(place%)$", ""))] = true
+	end
+
+	--[[ Writes the ticked custom themes into the place, or removes the config when none are ticked. ]]
+	local function saveToPlace()
+		local themes = {}
+
+		for _, theme in store.Custom() do
+			if chosen()[theme.Name] then
+				table.insert(themes, theme)
+			end
+		end
+
+		if #themes == 0 then
+			place.Remove()
+		else
+			place.Save(themes)
+		end
+	end
+
 	local mineEditor: RuleEditor = {
 		Rules = store.Mine,
 		Editable = function()
@@ -1016,7 +1050,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			local theme = Library.Find(current(), name())
 			local count = if theme then #theme.Rules else 0
 
-			return `{count} rules · {if builtin() then "Built in" else "Custom"}`
+			return `{count} rules · {Library.Kind(current(), name())}`
 		end
 
 		return create("TextButton")({
@@ -1158,7 +1192,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 	local function tabBar(): any
 		local buttons: { any } = { list(0, true) }
 
-		for index, name in { "Themes", "Rules", "Misc" } do
+		for index, name in { "Themes", "Rules", "Settings" } do
 			table.insert(
 				buttons,
 				create("TextButton")({
@@ -1239,25 +1273,81 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 					}),
 				}),
 
-				page("Misc", {
+				page("Settings", {
 					section("General", {
-						strip({
-							button({
-								Text = function()
-									return if store.Packages()
-										then "Style inside packages: On"
-										else "Style inside packages: Off"
-								end,
-								Color = function()
-									return if store.Packages() then ACCENT else CARD
-								end,
-								Activated = function()
-									store.Packages(not store.Packages())
-									Store.Save(store)
-								end,
-							}),
+						Controls.Toggle({
+							Label = "Style inside packages",
+							Value = store.Packages,
+							Changed = save,
+							Order = nextOrder(),
 						}),
 						label("Off skips Wally Packages / _Index folders and Roblox packages", MUTED),
+					}),
+					section("Apply", {
+						Controls.Slider({
+							Label = "Folders per frame",
+							Value = store.Batch,
+							Min = 100,
+							Max = 2000,
+							Step = 100,
+							Changed = save,
+							Order = nextOrder(),
+						}),
+						label("Higher applies faster, lower keeps Studio smoother", MUTED),
+					}),
+					section("Place presets", {
+						label(function()
+							local count = #store.Place()
+
+							return if count == 0
+								then "This place has no presets"
+								else `This place shares {count} preset{if count == 1 then "" else "s"}`
+						end, MUTED),
+						label("Pick your themes to share with everyone who opens this place", MUTED),
+						create("Frame")({
+							Size = UDim2.fromScale(1, 0),
+							AutomaticSize = Enum.AutomaticSize.Y,
+							BackgroundTransparency = 1,
+							LayoutOrder = nextOrder(),
+							list(0),
+							vide.indexes(store.Custom, function(theme: () -> Themes.Theme, index: number)
+								local name = vide.untrack(theme).Name
+
+								return Controls.Toggle({
+									Label = name,
+									Value = function(on: boolean?): boolean?
+										if on == nil then
+											return chosen()[name] == true
+										end
+
+										local updated = table.clone(chosen())
+										updated[name] = on
+										chosen(updated)
+
+										return nil
+									end,
+									Order = index,
+								})
+							end),
+						}),
+						label("No custom themes yet: duplicate one first", MUTED, function()
+							return #store.Custom() == 0
+						end),
+						strip({
+							button({
+								Text = "Save to place",
+								Color = ACCENT,
+								Activated = saveToPlace,
+							}),
+							button({
+								Text = "Remove from place",
+								Color = DANGER,
+								Visible = function()
+									return #store.Place() > 0
+								end,
+								Activated = place.Remove,
+							}),
+						}),
 					}),
 				}),
 			}),
