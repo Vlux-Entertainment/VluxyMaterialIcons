@@ -25,4 +25,30 @@ return {
 	["strict rules honor case sensitivity"] = function(expect)
 		expect.equal((Rules.Match("utilmanager", LIST) :: any).Hex, "111111")
 	end,
+
+	["names split into singular words"] = function(expect)
+		expect.equal(table.concat(Rules.Words("GUIShop_2Sounds"), " "), "gui shop sound")
+		expect.equal(table.concat(Rules.Words("Interior Walls"), " "), "interior wall")
+		expect.equal(table.concat(Rules.Words("Glass"), " "), "glass")
+	end,
+
+	["word rules match whole words, not parts"] = function(expect)
+		local list = {
+			{ Text = "sound, sfx", Hex = "111111", Mode = "Words" },
+			{ Text = "prop", Hex = "222222", Mode = "Words" },
+		}
+
+		expect.equal((Rules.Match("SoundEffects", list) :: any).Hex, "111111")
+		expect.equal((Rules.Match("_SFX", list) :: any).Hex, "111111")
+		expect.equal((Rules.Match("Prop_Barrels", list) :: any).Hex, "222222")
+		expect.equal(Rules.Match("Propeller", list), nil)
+	end,
+
+	["an exact word match beats an earlier partial one"] = function(expect)
+		local list =
+			{ { Text = "map", Hex = "111111", Mode = "Words" }, { Text = "map part", Hex = "222222", Mode = "Words" } }
+
+		expect.equal((Rules.Match("MapParts", list) :: any).Hex, "222222")
+		expect.equal((Rules.Match("Map1", list) :: any).Hex, "111111")
+	end,
 }

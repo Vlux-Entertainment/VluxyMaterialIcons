@@ -18,14 +18,22 @@ local Rules = require("./Rules")
 export type Theme = { Name: string, Rules: { Rules.Rule } }
 
 --[[
-	@param text string
+	@param text string -- comma-separated names, matched as whole words
 	@param hex string
-	@param mode string?
-	@return Rules.Rule -- a rule that ignores case; the mode is Contains unless given
+	@return Rules.Rule
 ]]
-local function rule(text: string, hex: string, mode: string?): Rules.Rule
-	return { Text = text, Hex = hex, Mode = mode or "Contains" }
+local function rule(text: string, hex: string): Rules.Rule
+	return { Text = text, Hex = hex, Mode = "Words" }
 end
+
+local CODE = "script, code, module, lib, util, controller, service, component, package"
+local SOUND = "sound, sfx, audio, music, song"
+local MAP = "map, world, level, terrain, environment, lobby, zone"
+local UI = "gui, ui, hud, interface, screen, menu"
+local ASSET = "asset, model, prop, mesh, part"
+local VFX = "effect, vfx, particle, beam, trail"
+local ANIM = "animation, anim, emote"
+local NET = "remote, event, network"
 
 --[=[
 	@prop Builtin { Theme }
@@ -33,47 +41,64 @@ end
 ]=]
 local Builtin: { Theme } = {
 	{
-		Name = "Architecture",
+		Name = "Project",
 		Rules = {
-			rule("Wall", "C9B79C"),
-			rule("Floor", "8D6E63"),
-			rule("Roof", "B5483A"),
-			rule("Door", "D99A3D"),
-			rule("Window", "6FB1D6"),
-			rule("Stair", "A38F7A"),
-		},
-	},
-	{
-		Name = "Material",
-		Rules = {
-			rule("Wood", "A9743F"),
-			rule("Stone", "8A8D91"),
-			rule("Metal", "B0BEC5"),
-			rule("Glass", "81D4FA"),
-			rule("Brick", "C0563A"),
-			rule("Grass", "66BB6A"),
+			rule(CODE, "42A5F5"),
+			rule(SOUND, "AB47BC"),
+			rule(MAP, "66BB6A"),
+			rule(UI, "FFCA28"),
+			rule(ASSET, "FF7043"),
+			rule(VFX, "EC407A"),
+			rule(ANIM, "26C6DA"),
+			rule(NET, "8D6E63"),
 		},
 	},
 	{
 		Name = "Pastel",
 		Rules = {
-			rule("Script", "A7C7E7"),
-			rule("Model", "F7C6D9"),
-			rule("Prop", "C5E8B7"),
-			rule("Gui", "FDE2A4"),
-			rule("Sound", "D7C4F0"),
-			rule("Effect", "FFD1BA"),
+			rule(CODE, "A7C7E7"),
+			rule(SOUND, "D7C4F0"),
+			rule(MAP, "C5E8B7"),
+			rule(UI, "FDE2A4"),
+			rule(ASSET, "F7C6D9"),
+			rule(VFX, "FFD1BA"),
+			rule(ANIM, "B5EAEA"),
+			rule(NET, "D9CBBF"),
 		},
 	},
 	{
 		Name = "High contrast",
 		Rules = {
-			rule("Script", "FFFF00"),
-			rule("Model", "00FFFF"),
-			rule("Prop", "FF00FF"),
-			rule("Gui", "00FF00"),
-			rule("Sound", "FF8000"),
-			rule("Effect", "FF3030"),
+			rule(CODE, "00A0FF"),
+			rule(SOUND, "FF00FF"),
+			rule(MAP, "00FF00"),
+			rule(UI, "FFFF00"),
+			rule(ASSET, "FF8000"),
+			rule(VFX, "FF3030"),
+			rule(ANIM, "00FFFF"),
+			rule(NET, "FFFFFF"),
+		},
+	},
+	{
+		Name = "Architecture",
+		Rules = {
+			rule("wall", "C9B79C"),
+			rule("floor, tile", "8D6E63"),
+			rule("roof", "B5483A"),
+			rule("door", "D99A3D"),
+			rule("window, glass", "6FB1D6"),
+			rule("stair, staircase, ladder", "A38F7A"),
+		},
+	},
+	{
+		Name = "Material",
+		Rules = {
+			rule("wood, plank", "A9743F"),
+			rule("stone, rock", "8A8D91"),
+			rule("metal, steel, iron", "B0BEC5"),
+			rule("glass", "81D4FA"),
+			rule("brick", "C0563A"),
+			rule("grass, foliage, plant, tree", "66BB6A"),
 		},
 	},
 }

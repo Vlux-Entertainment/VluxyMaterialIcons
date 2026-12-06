@@ -22,7 +22,7 @@ local Themes = require("./Themes")
 ]=]
 export type Library = { Active: string, Custom: { Themes.Theme }, Mine: { Rules.Rule } }
 
-local MODES = { Strict = true, Contains = true, StartsWith = true, EndsWith = true }
+local MODES = { Words = true, Strict = true, Contains = true, StartsWith = true, EndsWith = true }
 
 local Library = {}
 
@@ -30,13 +30,13 @@ local Library = {}
 	@prop Modes { string }
 	@within Library
 ]=]
-Library.Modes = { "Contains", "StartsWith", "EndsWith", "Strict" }
+Library.Modes = { "Words", "Contains", "StartsWith", "EndsWith", "Strict" }
 
 --[=[
 	@return Rules.Rule -- the rule the panel adds when "Add rule" is pressed
 ]=]
 function Library.NewRule(): Rules.Rule
-	return { Text = "Name", Hex = "FFB74D", Mode = "Contains" }
+	return { Text = "name", Hex = "FFB74D", Mode = "Words" }
 end
 
 --[[

@@ -1,10 +1,9 @@
 --!strict
 
 --[=[
-	Decides a folder's or model's look (icon and tint) from its name. A strict rule matches the whole name; a keyword rule
-	matches part of it. Strict rules are checked first, then keyword rules in list order, and the
-	first match wins. A name nothing matches gets nil, so the instance is left alone. No Roblox API is
-	used here, so it is tested under Lune.
+	Decides a folder's or model's look (icon and tint) from its name. A Words rule lists names and
+	matches whole words, so "SoundEffects" and "Map1" match "sound" and "map". Strict rules and exact
+	Words matches go first, then the rest in list order. No Roblox API is used here.
 
 	@class Rules
 ]=]
@@ -12,15 +11,79 @@
 --[=[
 	@interface Rule
 	@within Rules
-	.Text string -- the name, or the keyword
+	.Text string -- the name or keyword; for Words, names split by commas
 	.Hex string -- the tint, as RRGGBB
 	.Icon string? -- the Explorer icon's image asset id, digits only; nil keeps the class icon
-	.Mode string -- "Strict", "Contains", "StartsWith" or "EndsWith"
-	.CaseSensitive boolean?
+	.Mode string -- "Words", "Strict", "Contains", "StartsWith" or "EndsWith"
+	.CaseSensitive boolean? -- Words always ignores case
 ]=]
 export type Rule = { Text: string, Hex: string, Icon: string?, Mode: string, CaseSensitive: boolean? }
 
 local Rules = {}
+
+--[[
+	@param word string -- lower case
+	@return string -- the word without a plural ending, so "sounds" and "sound" compare equal
+]]
+local function singular(word: string): string
+	if #word > 3 and string.sub(word, -3) == "ies" then
+		return string.sub(word, 1, -4) .. "y"
+	elseif #word > 2 and string.sub(word, -1) == "s" and string.sub(word, -2) ~= "ss" then
+		return string.sub(word, 1, -2)
+	end
+
+	return word
+end
+
+--[=[
+	Splits a name into lower-case singular words at spaces, symbols, digits and case changes.
+
+	@param name string
+	@return { string } -- "GUIShop_2Sounds" gives { "gui", "shop", "sound" }
+]=]
+function Rules.Words(name: string): { string }
+	local spaced = string.gsub(name, "(%l)(%u)", "%1 %2")
+	spaced = string.gsub(spaced, "(%u)(%u%l)", "%1 %2")
+	local words = {}
+
+	for word in string.gmatch(spaced, "%a+") do
+		table.insert(words, singular(string.lower(word)))
+	end
+
+	return words
+end
+
+--[[
+	@param words { string } -- the instance name's words
+	@param text string -- the rule's comma-separated names
+	@param exact boolean -- whole name only, or any run of words inside it
+	@return boolean
+]]
+local function wordsMatch(words: { string }, text: string, exact: boolean): boolean
+	for entry in string.gmatch(text, "[^,]+") do
+		local wanted = Rules.Words(entry)
+		local last = if exact then 1 else #words - #wanted + 1
+
+		if #wanted > 0 and (not exact or #wanted == #words) then
+			for start = 1, last do
+				local all = true
+
+				for offset, word in wanted do
+					if words[start + offset - 1] ~= word then
+						all = false
+						break
+					end
+				end
+
+				if all then
+					return true
+				end
+			end
+		end
+	end
+
+	return false
+end
 
 --[[
 	@param rule Rule
@@ -53,11 +116,20 @@ end
 	@return Rule? -- the winning rule, or nil when none matches
 ]=]
 function Rules.Match(name: string, rules: { Rule }): Rule?
-	for _, strictOnly in { true, false } do
-		for _, rule in rules do
-			if (rule.Mode == "Strict") == strictOnly and matches(rule, name) then
-				return rule
-			end
+	local words = Rules.Words(name)
+
+	for _, rule in rules do
+		if
+			(rule.Mode == "Strict" and matches(rule, name))
+			or (rule.Mode == "Words" and wordsMatch(words, rule.Text, true))
+		then
+			return rule
+		end
+	end
+
+	for _, rule in rules do
+		if if rule.Mode == "Words" then wordsMatch(words, rule.Text, false) else matches(rule, name) then
+			return rule
 		end
 	end
 
