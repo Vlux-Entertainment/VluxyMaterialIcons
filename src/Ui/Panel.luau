@@ -1207,6 +1207,10 @@ local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> bool
 		local at = openSlot()
 		local function slotAt(y: number): number
 			if at and y > top(at) + ROW_HEIGHT then
+				if y <= top(at) + ROW_HEIGHT + openExtra() then
+					return at -- inside the open rule's editor
+				end
+
 				y -= openExtra()
 			end
 
