@@ -51,4 +51,27 @@ return {
 		expect.equal((Rules.Match("MapParts", list) :: any).Hex, "222222")
 		expect.equal((Rules.Match("Map1", list) :: any).Hex, "111111")
 	end,
+
+	["the all-Words fast path gives the same results as the full passes"] = function(expect)
+		local words = {
+			{ Text = "map, sound", Hex = "111111", Mode = "Words" },
+			{ Text = "enemy manager", Hex = "222222", Mode = "Words" },
+			{ Text = "gui", Hex = "333333", Mode = "Words" },
+		}
+		-- a Strict rule nothing matches turns the fast path off without changing any result
+		local mixed = table.clone(words)
+
+		table.insert(mixed, { Text = "#never#", Mode = "Strict" })
+
+		local names =
+			{ "Map", "SoundEffects", "EnemyManager", "Manager", "GUIShop", "Props", "", "Enemy_2Managers", "Mapping" }
+
+		for _, name in names do
+			expect.equal(Rules.Match(name, words), Rules.Match(name, mixed))
+		end
+
+		expect.equal((Rules.Match("Enemy_2Managers", words) :: any).Hex, "222222")
+		expect.equal(Rules.Match("Manager", words), nil)
+		expect.equal(Rules.Match("Props", words), nil)
+	end,
 }

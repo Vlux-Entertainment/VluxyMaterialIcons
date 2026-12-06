@@ -63,10 +63,11 @@ local function me(): number
 end
 
 --[[
-	@return string -- this place's key in the applied-theme setting
+	@return string? -- this place's key in the applied-theme setting; nil for an unsaved place, whose
+		place config holds the applied theme instead
 ]]
-local function placeKey(): string
-	return if game.PlaceId ~= 0 then tostring(game.PlaceId) else `local:{game.Name}`
+local function placeKey(): string?
+	return if game.PlaceId ~= 0 then tostring(game.PlaceId) else nil
 end
 
 --[=[
@@ -76,7 +77,8 @@ end
 function Store.new(plugin: Plugin): Store
 	local library = Library.Load(read(plugin, KEY))
 	local applied = read(plugin, APPLIED_KEY)
-	local here = if type(applied) == "table" then applied[placeKey()] else nil
+	local key = placeKey()
+	local here = if type(applied) == "table" and key then applied[key] else nil
 
 	return {
 		Active = vide.source(library.Active),
@@ -110,10 +112,15 @@ function Store.Save(store: Store)
 		local applied = read(store.Plugin, APPLIED_KEY)
 		local map = if type(applied) == "table" then applied else {}
 
-		map[placeKey()] = vide.untrack(store.Applied)
+		local key = placeKey()
+
 		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = library.Custom })
 		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
-		store.Plugin:SetSetting(APPLIED_KEY, map)
+
+		if key then
+			map[key] = vide.untrack(store.Applied)
+			store.Plugin:SetSetting(APPLIED_KEY, map)
+		end
 	end)
 end
 

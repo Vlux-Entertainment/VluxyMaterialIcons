@@ -22,6 +22,7 @@ local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
 local Style = require("./Style")
 local Themes = require("../Pure/Themes")
+local Window = require("../Pure/Window")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
@@ -1196,28 +1197,14 @@ local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> bool
 
 	--[[ @return number -- the top of a slot, counting the open editor's height above it ]]
 	local function top(slot: number): number
-		local at = openSlot()
-
-		return slot * ROW_HEIGHT + if at and slot > at then openExtra() else 0
+		return Window.Top(slot, openSlot(), openExtra(), ROW_HEIGHT)
 	end
 
 	--[[ @return { number } -- the rules on screen plus a few each side; only these are built ]]
 	local function shown(): { number }
 		local hits = matching()
-		local at = openSlot()
-		local function slotAt(y: number): number
-			if at and y > top(at) + ROW_HEIGHT then
-				if y <= top(at) + ROW_HEIGHT + openExtra() then
-					return at -- inside the open rule's editor
-				end
-
-				y -= openExtra()
-			end
-
-			return math.floor(y / ROW_HEIGHT)
-		end
-		local first = math.max(slotAt(viewTop()) - ROW_PADDING, 0)
-		local last = math.min(slotAt(viewTop() + viewHeight()) + ROW_PADDING, #hits - 1)
+		local first, last =
+			Window.Range(#hits, openSlot(), openExtra(), viewTop(), viewHeight(), ROW_HEIGHT, ROW_PADDING)
 
 		return table.move(hits, first + 1, last + 1, 1, {})
 	end
@@ -1409,15 +1396,7 @@ local function Panel(
 
 	--[[ @return { [string]: boolean } -- the names of the themes shared in the place, without " (place)" ]]
 	local function shared(): { [string]: boolean }
-		local out = {}
-
-		for _, theme in store.Place() do
-			if theme.Owner == store.Me then -- a teammate's theme of the same name is not yours
-				out[(string.gsub(theme.Name, " %(place%)$", ""))] = true
-			end
-		end
-
-		return out
+		return Library.SharedNames(store.Place(), store.Me)
 	end
 
 	--[[
@@ -1426,28 +1405,16 @@ local function Panel(
 		@param include boolean
 	]]
 	local function writeShared(name: string, include: boolean)
-		local themes = {}
+		if not include then
+			place.Unshare(name, store.Me)
 
-		for _, theme in store.Place() do
-			local original = string.gsub(theme.Name, " %(place%)$", "")
-
-			if original ~= name or theme.Owner ~= store.Me then -- only your own entry is replaced
-				table.insert(themes, { Name = original, Rules = theme.Rules, Owner = theme.Owner })
-			end
+			return
 		end
 
-		if include then
-			for _, theme in store.Custom() do
-				if theme.Name == name then
-					table.insert(themes, { Name = theme.Name, Rules = theme.Rules, Owner = store.Me })
-				end
+		for _, theme in store.Custom() do
+			if theme.Name == name then
+				place.Share(name, theme.Rules, store.Me)
 			end
-		end
-
-		if #themes == 0 then
-			place.Remove()
-		else
-			place.Save(themes)
 		end
 	end
 
@@ -1531,24 +1498,29 @@ local function Panel(
 		local name = store.Active()
 
 		local _, readOnly = Library.Find(current(), name)
+		local share = not readOnly and not shared()[name]
 
-		if not readOnly and not shared()[name] then
+		if share then
 			name = claimName(name)
-			writeShared(name, true) -- teammates can only see and reapply what the place holds
 		end
 
 		store.Applied(name)
 		changed(false)
 		Store.Save(store)
 		local picked = Library.Find(current(), name)
+		local owner = if picked and picked.Owner then picked.Owner elseif readOnly then 0 else store.Me
 
-		place.SetApplied(
-			(string.gsub(name, " %(place%)$", "")),
-			if picked and picked.Owner then picked.Owner elseif readOnly then 0 else store.Me
-		)
 		say("Applying...")
 		tint.Apply(function(styled)
 			say(`Styled {styled} item{if styled == 1 then "" else "s"}`)
+		end, function()
+			-- in the sweep's undo step, so one undo takes back the whole Apply; teammates can only see
+			-- and reapply what the place holds, so an unshared custom theme is shared first
+			if share and picked then
+				place.Raw.Share(name, picked.Rules, store.Me)
+			end
+
+			place.Raw.SetApplied(Library.StripPlace(name), owner)
 		end)
 	end
 
@@ -1567,11 +1539,6 @@ local function Panel(
 		end
 
 		local wasShared = shared()[old]
-
-		if wasShared then
-			writeShared(old, false)
-		end
-
 		local updated = {}
 
 		for _, theme in store.Custom() do
@@ -1592,7 +1559,7 @@ local function Panel(
 		Store.Save(store)
 
 		if wasShared then
-			writeShared(new, true)
+			place.RenameShared(old, new, store.Me)
 		end
 	end
 

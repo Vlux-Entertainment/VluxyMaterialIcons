@@ -22,15 +22,16 @@ local vide = require("../Packages/vide")
 --[=[
 	@interface FolderTint
 	@within FolderTint
-	.Apply ((styled: number) -> ())? -> () -- sweeps the place now; calls back with how many got a rule
+	.Apply (onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the place now and
+		calls back with how many got a rule; `before` runs in the sweep's undo step, before its writes
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
-	Apply: (((number) -> ())?) -> (),
+	Apply: (((number) -> ())?, (() -> ())?) -> (),
 	Destroy: () -> (),
 }
 
-local YIELD_EVERY = 400
+local YIELD_BUDGET = 0.008
 local PREV_ATTRIBUTE = "VluxyMaterialIcons_Prev"
 local OLD_OWNED = "VluxyMaterialIcons_Owned"
 local OLD_ICON = "VluxyMaterialIcons_PrevIcon"
@@ -67,22 +68,46 @@ local function isTarget(instance: Instance): boolean
 end
 
 --[[
-	@param instance Instance
-	@return boolean -- whether it is a Roblox package, or sits inside one or inside a Wally package folder
+	@param parent Instance? -- an ancestor of the instance being checked
+	@param cache { [Instance]: boolean } -- answers already worked out this sweep
+	@return boolean -- whether the parent or one above it is a Roblox package or a Wally package folder
 ]]
-local function inPackage(instance: Instance): boolean
-	if instance:FindFirstChildOfClass("PackageLink") then
-		return true
+local function insidePackage(parent: Instance?, cache: { [Instance]: boolean }): boolean
+	if not parent or parent == game then
+		return false
 	end
 
-	local parent = instance.Parent
+	local known = cache[parent]
 
-	while parent and parent ~= game do
-		if PACKAGE_FOLDERS[parent.Name] or parent:FindFirstChildOfClass("PackageLink") then
-			return true
-		end
+	if known == nil then
+		known = PACKAGE_FOLDERS[parent.Name] ~= nil
+			or parent:FindFirstChildOfClass("PackageLink") ~= nil
+			or insidePackage(parent.Parent, cache)
+		cache[parent] = known
+	end
 
-		parent = parent.Parent
+	return known :: boolean
+end
+
+--[[
+	@param instance Instance
+	@param cache { [Instance]: boolean }
+	@return boolean -- whether it is a Roblox package, or sits inside one or inside a Wally package folder
+]]
+local function inPackage(instance: Instance, cache: { [Instance]: boolean }): boolean
+	return instance:FindFirstChildOfClass("PackageLink") ~= nil or insidePackage(instance.Parent, cache)
+end
+
+--[[
+	@param current any
+	@param wanted any
+	@return boolean -- whether an icon or tint already has the wanted value
+]]
+local function same(current: any, wanted: any): boolean
+	if typeof(current) == "Color3" and typeof(wanted) == "Color3" then
+		return current:ToHex() == wanted:ToHex()
+	elseif typeof(current) == "Content" and typeof(wanted) == "Content" then
+		return current.SourceType == wanted.SourceType and current.Uri == wanted.Uri
 	end
 
 	return false
@@ -92,12 +117,39 @@ end
 	@param instance Instance
 	@param property string
 	@param value any
-	@return boolean -- whether the write worked
+	@return boolean -- whether the write worked; a value already in place is not written again
 ]]
 local function write(instance: Instance, property: string, value: any): boolean
-	return (pcall(function()
-		(instance :: any)[property] = value
-	end))
+	return (
+		pcall(function()
+			local target = instance :: any
+
+			if not same(target[property], value) then
+				target[property] = value
+			end
+		end)
+	)
+end
+
+type Look = { Icon: Content?, Tint: Color3? }
+
+--[[
+	@param rule Rules.Rule
+	@param looks { [Rules.Rule]: Look } -- looks already built this sweep
+	@return Look -- the rule's icon and tint as property values, built once per sweep
+]]
+local function look(rule: Rules.Rule, looks: { [Rules.Rule]: Look }): Look
+	local cached = looks[rule]
+
+	if not cached then
+		cached = {
+			Icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else nil,
+			Tint = if rule.Hex then Color3.fromRGB(Hex.ToRgb(rule.Hex)) else nil,
+		}
+		looks[rule] = cached
+	end
+
+	return cached :: Look
 end
 
 --[[
@@ -181,12 +233,13 @@ end
 --[[
 	@param instance Instance
 	@param rule Rules.Rule? -- the rule that wins for its name
+	@param looks { [Rules.Rule]: Look }
 	@return boolean -- false when a property could not be read or written
 
 	Gives one instance the look of its rule, or puts its old look back when no rule wins. An
 	instance the plugin never changed and no rule matches is left alone.
 ]]
-local function apply(instance: Instance, rule: Rules.Rule?): boolean
+local function apply(instance: Instance, rule: Rules.Rule?, looks: { [Rules.Rule]: Look }): boolean
 	upgrade(instance)
 
 	local isFolder = instance:IsA("Folder")
@@ -198,13 +251,11 @@ local function apply(instance: Instance, rule: Rules.Rule?): boolean
 		end
 
 		local oldIcon, oldTint = previous(instance)
-		local icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else oldIcon
-		local ok = write(instance, "ExplorerIconContent", icon)
+		local wanted = look(rule, looks)
+		local ok = write(instance, "ExplorerIconContent", wanted.Icon or oldIcon)
 
-		if isFolder and rule.Hex then
-			local r, g, b = Hex.ToRgb(rule.Hex)
-
-			ok = write(instance, "IconTint", Color3.fromRGB(r, g, b)) and ok
+		if isFolder and wanted.Tint then
+			ok = write(instance, "IconTint", wanted.Tint) and ok
 		elseif isFolder and oldTint then
 			ok = write(instance, "IconTint", oldTint) and ok
 		end
@@ -237,73 +288,143 @@ function FolderTint.new(store: Store.Store): FolderTint
 		end
 	end
 
-	--[[ Gives one instance the look the library picks for it; returns whether a rule matched. ]]
-	local function update(instance: Instance, library: Library.Library): boolean
-		local skip = not vide.untrack(store.Packages) and inPackage(instance)
-		local rule = if skip then nil else Library.Match(library, instance.Name)
+	local dones: { (number) -> () } = {}
+	local befores: { () -> () } = {}
 
-		if not apply(instance, rule) then
-			warnOnce()
+	--[[
+		@return number -- how many got a rule
+		One pass: finds every folder and model and its rule, yielding on a time budget, then writes
+		without yielding as one undo step. On an error the step is cancelled and the error raised.
+	]]
+	local function pass(): number
+		local library = Store.Snapshot(store)
+		local packages = vide.untrack(store.Packages)
+		local matched: { [string]: Rules.Rule | false } = {}
+		local packaged: { [Instance]: boolean } = {}
+		local targets: { Instance } = {}
+		local picks: { Rules.Rule | false } = {}
+		local styled = 0
+		local last = os.clock()
+
+		for _, name in ROOTS do
+			local root = (game :: any):FindService(name) :: Instance?
+			local descendants: { Instance } = if root then root:GetDescendants() else {}
+
+			for _, instance in descendants do
+				if destroyed then
+					return styled
+				end
+
+				if isTarget(instance) then
+					local rule: Rules.Rule | false = false
+
+					if packages or not inPackage(instance, packaged) then
+						local known = matched[instance.Name]
+
+						if known == nil then
+							local found: Rules.Rule | false = Library.Match(library, instance.Name) or false
+
+							matched[instance.Name] = found
+							rule = found
+						else
+							rule = known :: Rules.Rule | false
+						end
+					end
+
+					table.insert(targets, instance)
+					table.insert(picks, rule)
+					styled += if rule then 1 else 0
+				end
+
+				if os.clock() - last > YIELD_BUDGET then
+					task.wait()
+					last = os.clock()
+				end
+			end
 		end
 
-		return rule ~= nil
+		local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
+		local ok, err = pcall(function()
+			local queued = befores
+
+			befores = {}
+
+			for _, run in queued do
+				run()
+			end
+
+			local looks: { [Rules.Rule]: Look } = {}
+
+			for index, instance in targets do
+				if not apply(instance, picks[index] or nil, looks) then
+					warnOnce()
+				end
+			end
+		end)
+
+		if recording then
+			-- always Commit: Cancel would keep the partial changes but drop their undo step
+			ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+		end
+
+		if not ok then
+			error(err, 0)
+		end
+
+		return styled
 	end
 
-	--[[ Visits every folder and model in the place in chunks, as one undo step. ]]
-	local function sweep(onDone: ((number) -> ())?)
-		if sweeping then
-			again = true
-
-			return
-		end
-
+	--[[ Runs passes until no Apply came in during the last one, then calls every waiting callback. ]]
+	local function sweep()
 		sweeping = true
+
+		local ok: boolean, result: any = true, 0
 
 		repeat
 			again = false
+			ok, result = pcall(pass)
 
-			local library = Store.Snapshot(store)
-			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
-			local visited = 0
-			local styled = 0
-
-			for _, name in ROOTS do
-				local root = (game :: any):FindService(name) :: Instance?
-
-				if root then
-					for _, instance in root:GetDescendants() do
-						if destroyed then
-							break
-						end
-
-						if isTarget(instance) and update(instance, library) then
-							styled += 1
-						end
-
-						visited += 1
-
-						if visited % YIELD_EVERY == 0 then
-							task.wait()
-						end
-					end
-				end
-			end
-
-			if recording then
-				ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
-			end
-
-			if onDone and not again then
-				onDone(styled)
+			if not ok then
+				warn(`[VluxyMaterialIcons] Apply failed and was undone: {result}`)
 			end
 		until not again or destroyed
 
 		sweeping = false
+		-- a failed pass leaves nothing stale for the next Apply
+		befores = {}
+
+		local waiting = dones
+
+		dones = {}
+
+		if not ok then
+			return
+		end
+
+		for _, onDone in waiting do
+			local done, err = pcall(onDone :: any, result)
+
+			if not done then
+				warn(`[VluxyMaterialIcons] {err}`)
+			end
+		end
 	end
 
 	return {
-		Apply = function(onDone)
-			task.spawn(sweep, onDone)
+		Apply = function(onDone, before)
+			if onDone then
+				table.insert(dones, onDone)
+			end
+
+			if before then
+				table.insert(befores, before)
+			end
+
+			if sweeping then
+				again = true
+			else
+				task.spawn(sweep)
+			end
 		end,
 		Destroy = function()
 			destroyed = true

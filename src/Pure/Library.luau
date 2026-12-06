@@ -210,6 +210,31 @@ function Library.LoadPlace(raw: any): { Themes.Theme }
 end
 
 --[=[
+	@param name string
+	@return string -- the name without its " (place)" ending, so "X (place)" gives "X"
+]=]
+function Library.StripPlace(name: string): string
+	return if string.sub(name, -#PLACE_SUFFIX) == PLACE_SUFFIX then string.sub(name, 1, -#PLACE_SUFFIX - 1) else name
+end
+
+--[=[
+	@param place { Themes.Theme } -- the themes shared in the place
+	@param me number -- the user's Roblox id
+	@return { [string]: boolean } -- the names, without " (place)", of the themes the user shares
+]=]
+function Library.SharedNames(place: { Themes.Theme }, me: number): { [string]: boolean }
+	local out = {}
+
+	for _, theme in place do
+		if theme.Owner == me then -- a teammate's theme of the same name is not yours
+			out[Library.StripPlace(theme.Name)] = true
+		end
+	end
+
+	return out
+end
+
+--[=[
 	@param library Library
 	@param name string -- a custom theme's name
 	@return boolean -- whether a teammate already shares a theme by that name in the place

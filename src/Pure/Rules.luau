@@ -149,6 +149,41 @@ local function matches(rule: Rule, name: string): boolean
 	return string.find(subject, text, 1, true) ~= nil
 end
 
+type Compiled = { Words: { [string]: boolean }, AllWords: boolean }
+
+-- shortcut: keyed by table identity, so a rules list changed in place keeps its old compile; lists are replaced, never mutated
+local compiled: { [{ Rule }]: Compiled } = setmetatable({}, { __mode = "k" }) :: any
+
+--[[
+	@param rules { Rule }
+	@return Compiled -- every word in the list's Words rules, and whether every rule is a Words rule
+]]
+local function compile(rules: { Rule }): Compiled
+	local cached = compiled[rules]
+
+	if cached then
+		return cached
+	end
+
+	local out: Compiled = { Words = {}, AllWords = true }
+
+	for _, rule in rules do
+		if rule.Mode == "Words" then
+			for _, wanted in entries(rule.Text) do
+				for _, word in wanted do
+					out.Words[word] = true
+				end
+			end
+		else
+			out.AllWords = false
+		end
+	end
+
+	compiled[rules] = out
+
+	return out
+end
+
 --[=[
 	@param name string
 	@param rules { Rule } -- in priority order within each kind
@@ -156,6 +191,19 @@ end
 ]=]
 function Rules.Match(name: string, rules: { Rule }): Rule?
 	local words = Rules.Words(name)
+	local list = compile(rules)
+
+	if list.AllWords then
+		local any = false
+
+		for _, word in words do
+			any = any or list.Words[word] == true
+		end
+
+		if not any then
+			return nil
+		end
+	end
 
 	for _, rule in rules do
 		if

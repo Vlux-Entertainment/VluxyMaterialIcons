@@ -161,4 +161,20 @@ return {
 		expect.equal(Library.PlaceTaken(library, "Ours"), false)
 		expect.equal(Library.PlaceTaken(library, "Free"), false)
 	end,
+
+	["place names lose their ending and only your own shares count"] = function(expect)
+		expect.equal(Library.StripPlace("X (place)"), "X")
+		expect.equal(Library.StripPlace("X"), "X")
+		expect.equal(Library.StripPlace("(place) X"), "(place) X")
+
+		local names = Library.SharedNames({
+			{ Name = "Mine (place)", Rules = {}, Owner = 7 },
+			{ Name = "Theirs (place)", Rules = {}, Owner = 8 },
+			{ Name = "Nobody (place)", Rules = {} },
+		}, 7)
+
+		expect.equal(names.Mine, true)
+		expect.equal(names.Theirs, nil)
+		expect.equal(names.Nobody, nil)
+	end,
 }
