@@ -212,7 +212,9 @@ function Library.Names(library: Library): { string }
 	local names = {}
 
 	for _, theme in Themes.Builtin do
-		table.insert(names, theme.Name)
+		if theme.Name ~= "Default" then
+			table.insert(names, theme.Name)
+		end
 	end
 
 	for _, theme in library.Custom do
@@ -230,6 +232,8 @@ function Library.Names(library: Library): { string }
 			table.insert(names, theme.Name) -- a theme you shared yourself is listed once, as yours
 		end
 	end
+
+	table.insert(names, "Default") -- "None" sits at the end, apart from the themes
 
 	return names
 end

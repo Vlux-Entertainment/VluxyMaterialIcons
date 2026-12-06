@@ -111,7 +111,8 @@ function Hint.Layer(): any
 				local box = size()
 				local at = if hint then hint.At - origin() else Vector2.zero
 				local x = math.clamp(at.X + 12, 4, math.max(area().X - box.X - 4, 4))
-				local y = if at.Y + 20 + box.Y > area().Y then at.Y - box.Y - 8 else at.Y + 20
+				-- above the pointer, so it never covers the control below; under it only at the top edge
+				local y = if at.Y - box.Y - 10 < 0 then at.Y + 20 else at.Y - box.Y - 10
 
 				return UDim2.fromOffset(x, y)
 			end,

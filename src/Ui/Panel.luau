@@ -162,7 +162,13 @@ end
 	@param commit (text: string) -> ()
 	@return TextBox -- shows `text`, and calls `commit` with what was typed when focus leaves
 ]]
-local function field(text: () -> string, width: number, commit: (string) -> (), placeholder: string?): any
+local function field(
+	text: () -> string,
+	width: number,
+	commit: (string) -> (),
+	placeholder: string?,
+	hint: string?
+): any
 	return create("TextBox")({
 		Size = UDim2.fromOffset(width, 24),
 		BackgroundColor3 = FIELD,
@@ -175,6 +181,7 @@ local function field(text: () -> string, width: number, commit: (string) -> (), 
 		ClearTextOnFocus = false,
 		ClipsDescendants = true,
 		LayoutOrder = nextOrder(),
+		Hint.On(hint or ""),
 		corner(5),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
@@ -279,10 +286,12 @@ end
 	@param title string
 	@param children { any }
 	@param openSource vide.Source<boolean>? -- whether it is unfolded; made here when nil
+	@param extra any? -- something to show in the header, such as a lock; such a section does not fold
 	@return Frame -- a card with a header bar that folds the children away
 ]]
-local function section(title: string, children: { any }, openSource: any?): any
+local function section(title: any, children: { any }, openSource: any?, extra: any?): any
 	local open = openSource or vide.source(true)
+	local foldable = extra == nil
 
 	table.insert(children, list(4))
 	table.insert(children, padding(6, 6))
@@ -301,14 +310,19 @@ local function section(title: string, children: { any }, openSource: any?): any
 			BackgroundTransparency = 1,
 			Text = "",
 			LayoutOrder = 1,
+			AutoButtonColor = false,
 			Activated = function()
-				open(not open())
+				if foldable then
+					open(not open())
+				end
 			end,
 			padding(10, 0),
+			extra,
 			create("TextLabel")({
-				Size = UDim2.fromScale(1, 1),
+				Size = UDim2.new(1, -24, 1, 0),
 				BackgroundTransparency = 1,
 				Text = title,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				TextColor3 = TEXT,
 				TextSize = 15,
 				Font = Enum.Font.BuilderSansBold,
@@ -321,6 +335,7 @@ local function section(title: string, children: { any }, openSource: any?): any
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.fromScale(1, 0.5),
 				ImageColor3 = MUTED,
+				Visible = foldable,
 			}),
 		}),
 		create("Frame")({
@@ -468,7 +483,8 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 							table.remove(kept, index)
 							set(kept)
 						end,
-						Icon("Delete", {
+						Hint.On("Remove"),
+						Icon("Close", {
 							Size = UDim2.fromOffset(14, 14),
 							AnchorPoint = Vector2.new(0.5, 0.5),
 							Position = UDim2.fromScale(0.5, 0.5),
@@ -527,6 +543,8 @@ type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: (
 	@return Frame -- one rule: preview, text and mode, gear and delete; the gear opens its editor
 ]]
 local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, openKey: any, key: number): any
+	local hovered = vide.source(false)
+
 	local function open(): boolean
 		return openKey() == key
 	end
@@ -583,6 +601,12 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		BackgroundColor3 = function()
 			return if open() then HEADER else BACKGROUND
 		end,
+		MouseEnter = function()
+			hovered(true)
+		end,
+		MouseLeave = function()
+			hovered(false)
+		end,
 		corner(4),
 		stroke(function()
 			return if open() then ACCENT else STROKE
@@ -627,7 +651,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				Font = Enum.Font.BuilderSans,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
-			rowButton("Delete", 4, CARD, editor.Editable, function()
+			rowButton("Delete", 4, CARD, function()
+				return editor.Editable() and (hovered() or open())
+			end, function()
 				shift(0)
 			end),
 		}),
@@ -742,7 +768,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						function(text)
 							change({ Icon = Rules.CleanIcon(text) or false })
 						end,
-						"Icon: image id or link"
+						"Icon: image id or link",
+						"Paste an image asset id or its link"
 					),
 				}),
 				vide.show(picking, function()
@@ -774,7 +801,8 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 
 		for at, editor in editors do
 			for index, rule in editor.Rules() do
-				if found(rule.Text, query()) then
+				-- a search finds rules by their names, or the rule that would win for a folder name
+				if found(rule.Text, query()) or Rules.Match(query(), { rule }) then
 					table.insert(out, at * KEY_SPAN + index)
 				end
 			end
@@ -823,8 +851,29 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 		return table.move(hits, first + 1, last + 1, 1, {})
 	end
 
+	--[[ @return number -- how many rules there are, searched or not ]]
+	local function total(): number
+		local count = 0
+
+		for _, editor in editors do
+			count += #editor.Rules()
+		end
+
+		return count
+	end
+
 	return {
-		searchBox(query),
+		create("Frame")({
+			Size = UDim2.new(1, 0, 0, 24),
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Visible = function()
+				return total() > SEARCH_AFTER
+			end,
+			create("UIListLayout")({}),
+			Hint.On("Search names, or type a folder name to find its rule"),
+			searchBox(query),
+		}),
 		label("No rules yet", MUTED, function()
 			return #matching() == 0
 		end),
@@ -903,6 +952,7 @@ local function Panel(
 	widget: DockWidgetPluginGui
 ): () -> ()
 	local settingsOpen = vide.source(false)
+	local changed = vide.source(false)
 	local openKey = vide.source(0)
 	local toast = vide.source("")
 	local scroller: ScrollingFrame? = nil
@@ -980,6 +1030,7 @@ local function Panel(
 		local name = store.Active()
 
 		store.Applied(name)
+		changed(false)
 		Store.Save(store)
 		say("Applying...")
 		tint.Apply(function(styled)
@@ -998,10 +1049,13 @@ local function Panel(
 		return out
 	end
 
-	--[[ Shares one custom theme with the place, or stops sharing it; other shared themes stay. ]]
-	local function toggleShare(name: string)
+	--[[
+		Writes the place's shared themes with `name` in or out; other shared themes stay as they are.
+		@param name string -- one of the user's custom themes
+		@param include boolean
+	]]
+	local function writeShared(name: string, include: boolean)
 		local themes = {}
-		local wasShared = shared()[name]
 
 		for _, theme in store.Place() do
 			local original = string.gsub(theme.Name, " %(place%)$", "")
@@ -1011,7 +1065,7 @@ local function Panel(
 			end
 		end
 
-		if not wasShared then
+		if include then
 			for _, theme in store.Custom() do
 				if theme.Name == name then
 					table.insert(themes, theme)
@@ -1024,7 +1078,13 @@ local function Panel(
 		else
 			place.Save(themes)
 		end
+	end
 
+	--[[ Shares one custom theme with the place, or stops sharing it. ]]
+	local function toggleShare(name: string)
+		local wasShared = shared()[name]
+
+		writeShared(name, not wasShared)
 		say(if wasShared then "No longer shared" else "Shared with this place")
 	end
 
@@ -1045,6 +1105,14 @@ local function Panel(
 
 			store.Custom(updated)
 			Store.Save(store)
+
+			if active == store.Applied() then
+				changed(true)
+			end
+
+			if shared()[active] then
+				writeShared(active, true) -- the place copy follows every edit
+			end
 		end,
 	}
 
@@ -1078,6 +1146,17 @@ local function Panel(
 		@return TextButton -- one theme: click picks it; Apply, share, copy and delete sit on the right
 	]]
 	local function themeRow(name: () -> string, index: number, query: () -> string): any
+		local hovered = vide.source(false)
+
+		local function on(): boolean
+			return store.Active() == name()
+		end
+
+		--[[ @return boolean -- whether the row's icon buttons show: on the picked or hovered row ]]
+		local function active(): boolean
+			return on() or hovered()
+		end
+
 		local function readOnly(): boolean
 			local _, isReadOnly = Library.Find(current(), name())
 
@@ -1086,10 +1165,6 @@ local function Panel(
 
 		local function none(): boolean
 			return name() == "Default"
-		end
-
-		local function on(): boolean
-			return store.Active() == name()
 		end
 
 		local function applied(): boolean
@@ -1121,10 +1196,23 @@ local function Panel(
 			Activated = function()
 				pick(name())
 			end,
+			MouseEnter = function()
+				hovered(true)
+			end,
+			MouseLeave = function()
+				hovered(false)
+			end,
 			corner(4),
 			stroke(function()
 				return if on() then ACCENT else STROKE
 			end),
+			Icon("Close", {
+				Size = UDim2.fromOffset(20, 20),
+				Position = UDim2.fromOffset(10, 10),
+				ImageColor3 = MUTED,
+				ZIndex = 2,
+				Visible = none,
+			}),
 			preview(function()
 				local rule = first()
 				local r, g, b = Hex.ToRgb(if rule and rule.Hex then rule.Hex else "2A2C32")
@@ -1176,21 +1264,21 @@ local function Panel(
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 			rowButton("Delete", 4, CARD, function()
-				return not readOnly()
+				return active() and not readOnly()
 			end, function()
 				deleteCustom(name())
 			end),
 			rowButton("Share", 40, function()
 				return if shared()[name()] then ACCENT else CARD
 			end, function()
-				return not readOnly()
+				return not readOnly() and (active() or shared()[name()] == true)
 			end, function()
 				toggleShare(name())
 			end, function()
 				return if shared()[name()] then "Shared with this place (click to stop)" else "Share with this place"
 			end),
 			rowButton("Copy", 4, CARD, function()
-				return readOnly() and not none()
+				return active() and readOnly() and not none()
 			end, function()
 				pick(name())
 				makeCustom(true)
@@ -1210,9 +1298,23 @@ local function Panel(
 				TextSize = 13,
 				Font = Enum.Font.BuilderSansBold,
 				Activated = apply,
-				Hint.On("Set every folder and model in the place now. Apply again after renames."),
+				Hint.On(function()
+					return if applied() and changed()
+						then "Changed since applied: Reapply to update the place"
+						else "Set every folder and model in the place now. Apply again after renames."
+				end),
 				corner(4),
 				sheen(190),
+				create("Frame")({
+					Size = UDim2.fromOffset(8, 8),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(1, -2, 0, 2),
+					BackgroundColor3 = Color3.fromRGB(255, 200, 80),
+					Visible = function()
+						return applied() and changed()
+					end,
+					corner(4),
+				}),
 			}),
 		})
 	end
@@ -1263,7 +1365,7 @@ local function Panel(
 			}),
 			rowButton("Add", 36, FIELD, true, function()
 				makeCustom(false)
-			end, "New empty theme"),
+			end, "New empty theme (to build on one, Copy it instead)"),
 			rowButton(
 				"Settings",
 				0,
@@ -1302,50 +1404,27 @@ local function Panel(
 		})
 	end
 
-	--[[ @return Frame -- the rules of the picked theme, with a lock and Copy when it is read-only ]]
+	--[[ @return Frame -- the rules of the picked theme, named in the header, with a lock when read-only ]]
 	local function rules(): any
-		local children = {
-			create("Frame")({
-				Size = UDim2.new(1, 0, 0, 24),
-				BackgroundTransparency = 1,
-				LayoutOrder = nextOrder(),
+		return section(
+			function()
+				local theme = activeTheme()
+
+				return if theme then `Rules · {if theme.Name == "Default" then "None" else theme.Name}` else "Rules"
+			end,
+			ruleList({ themeEditor }, openKey),
+			nil,
+			Icon("Lock", {
+				Size = UDim2.fromOffset(16, 16),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, 0.5),
+				ImageColor3 = MUTED,
 				Visible = function()
-					return not customOn() and activeTheme() ~= nil
+					return not customOn()
 				end,
-				Icon("Lock", {
-					Size = UDim2.fromOffset(16, 16),
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromScale(0, 0.5),
-					ImageColor3 = MUTED,
-					Hint.On("Built-in and shared themes can't be changed. Copy to edit."),
-				}),
-				create("TextButton")({
-					Size = UDim2.fromOffset(64, 22),
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.fromScale(1, 0.5),
-					BackgroundColor3 = CARD,
-					Text = "Copy",
-					TextColor3 = TEXT,
-					TextSize = 13,
-					Font = Enum.Font.BuilderSansMedium,
-					Visible = function()
-						return store.Active() ~= "Default"
-					end,
-					Activated = function()
-						makeCustom(true)
-					end,
-					Hint.On("Copy to edit"),
-					corner(4),
-					stroke(),
-				}),
-			}),
-		}
-
-		for _, child in ruleList({ themeEditor }, openKey) do
-			table.insert(children, child)
-		end
-
-		return section("Rules", children)
+				Hint.On("Read-only. Copy the theme to edit it."),
+			})
+		)
 	end
 
 	local function ui(): any
@@ -1375,16 +1454,16 @@ local function Panel(
 				Size = UDim2.new(1, -12, 0, FOOTER - 12),
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.new(0.5, 0, 1, -6),
-				BackgroundColor3 = ACCENT,
+				BackgroundColor3 = CARD,
 				Text = "+ Add rule",
-				TextColor3 = TEXT,
+				TextColor3 = ACCENT,
 				TextSize = 14,
 				Font = Enum.Font.BuilderSansBold,
 				Visible = customOn,
 				ZIndex = 5,
 				Activated = addRule,
 				corner(6),
-				sheen(190),
+				stroke(ACCENT),
 			}),
 			create("ScrollingFrame")({
 				vide.action(function(instance: Instance)
