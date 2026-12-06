@@ -40,6 +40,13 @@ local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local SEARCH_AFTER = 8
+local MODE_NAMES = {
+	Words = "Whole words",
+	Contains = "Contains",
+	StartsWith = "Starts with",
+	EndsWith = "Ends with",
+	Strict = "Exact name",
+}
 local KEY_SPAN = 100000
 local EMPTY_RULE = { Text = "", Mode = "Words" }
 
@@ -593,7 +600,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		local parts = {}
 
 		if rule().Mode ~= "Words" then
-			table.insert(parts, rule().Mode)
+			table.insert(parts, MODE_NAMES[rule().Mode] or rule().Mode)
 		end
 
 		if rule().CaseSensitive and not open() then
@@ -722,6 +729,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					button({
 						Text = "▲",
 						Hint = "Move up: higher rules win",
+						Visible = function()
+							return index > 1
+						end,
 						Width = 24,
 						Color = FIELD,
 						Activated = function()
@@ -731,6 +741,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					button({
 						Text = "▼",
 						Hint = "Move down",
+						Visible = function()
+							return index < #editor.Rules()
+						end,
 						Width = 24,
 						Color = FIELD,
 						Activated = function()
@@ -750,6 +763,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						return rule().Mode
 					end,
 					Options = Library.Modes,
+					Names = MODE_NAMES,
 					Order = nextOrder(),
 				}),
 				nameList(rule, change),
@@ -1145,8 +1159,11 @@ local function Panel(
 	local function addRule()
 		local rules = table.clone(themeEditor.Rules())
 
-		table.insert(rules, 1, Library.NewRule())
-		themeEditor.Set(rules)
+		if not (rules[1] and rules[1].Text == "") then -- an empty new rule on top is reused, not stacked
+			table.insert(rules, 1, Library.NewRule())
+			themeEditor.Set(rules)
+		end
+
 		openKey(KEY_SPAN + 1)
 
 		local frame, target = scroller, addButton
@@ -1197,10 +1214,11 @@ local function Panel(
 			return store.Applied() == name()
 		end
 
+		--[[ @return Rules.Rule? -- the oldest rule, so the swatch stays put as new rules go on top ]]
 		local function first(): Rules.Rule?
 			local theme = Library.Find(current(), name())
 
-			return if theme then theme.Rules[1] else nil
+			return if theme then theme.Rules[#theme.Rules] else nil
 		end
 
 		--[[ @return number -- how many icon buttons the row shows, so Apply sits left of them ]]

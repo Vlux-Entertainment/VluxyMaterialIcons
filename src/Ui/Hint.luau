@@ -61,6 +61,13 @@ function Hint.On(text: any): any
 	end)
 end
 
+--[=[
+	Hides the hint that is showing, for controls that open something under the pointer.
+]=]
+function Hint.Hide()
+	shown(nil)
+end
+
 --[[
 	@return Vector2 -- the hint's size for its text: one line when it fits, wrapped at MAX_WIDTH
 ]]

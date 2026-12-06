@@ -249,6 +249,7 @@ end
 	.Order number?
 	.Width number? -- in pixels; fills the row when nil
 	.Hint string? -- shown on hover
+	.Names { [string]: string }? -- what each option shows; the option itself when missing
 ]=]
 type DropdownProps = {
 	Label: string?,
@@ -258,6 +259,7 @@ type DropdownProps = {
 	Order: number?,
 	Width: number?,
 	Hint: string?,
+	Names: { [string]: string }?,
 }
 
 --[=[
@@ -289,12 +291,17 @@ function Controls.Dropdown(props: DropdownProps): any
 			LayoutOrder = 0,
 			Activated = function()
 				open(not open())
+				Hint.Hide()
 			end,
 			create("TextLabel")({
 				Size = UDim2.new(1, -30, 1, 0),
 				Position = UDim2.fromOffset(8, 0),
 				BackgroundTransparency = 1,
-				Text = props.Value,
+				Text = function()
+					local value = props.Value()
+
+					return if props.Names then props.Names[value] or value else value
+				end,
 				TextColor3 = Style.Text,
 				TextSize = 13,
 				Font = Enum.Font.BuilderSansMedium,
@@ -325,7 +332,7 @@ function Controls.Dropdown(props: DropdownProps): any
 						BackgroundTransparency = function()
 							return if props.Value() == option then 0 else 1
 						end,
-						Text = option,
+						Text = if props.Names then props.Names[option] or option else option,
 						TextColor3 = Style.Text,
 						TextTransparency = function()
 							return if props.Value() == option then 0 else 0.15
