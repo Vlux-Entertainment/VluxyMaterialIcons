@@ -31,6 +31,8 @@ local TEXT = Color3.fromRGB(236, 237, 240)
 local MUTED = Color3.fromRGB(139, 142, 150)
 local ACCENT = Color3.fromRGB(160, 120, 240)
 local DANGER = Color3.fromRGB(220, 70, 70)
+local PAGE = 25
+local EMPTY_RULE = { Text = "", Mode = "Words" }
 local SHADOW = "rbxassetid://6014261993" -- Roblox's 9-slice drop shadow
 
 local order = 0
@@ -641,111 +643,112 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				shift(0)
 			end),
 		}),
-		create("Frame")({
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			LayoutOrder = 2,
-			Visible = function()
-				return open() and editor.Editable()
-			end,
-			padding(6, 4),
-			list(4),
-			strip({
-				create("TextButton")({
-					Size = UDim2.fromOffset(24, 24),
-					BackgroundColor3 = swatch,
-					Text = "",
-					LayoutOrder = nextOrder(),
-					Activated = function()
-						picking(not picking())
-					end,
-					corner(4),
-					stroke(function()
-						return if picking() then ACCENT else STROKE
-					end),
-				}),
-				field(
-					function()
-						return rule().Hex or "none"
-					end,
-					70,
-					function(text)
-						local hex = Hex.Parse(text)
+		vide.show(function()
+			return open() and editor.Editable()
+		end, function()
+			return create("Frame")({
+				Size = UDim2.fromScale(1, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				LayoutOrder = 2,
+				padding(6, 4),
+				list(4),
+				strip({
+					create("TextButton")({
+						Size = UDim2.fromOffset(24, 24),
+						BackgroundColor3 = swatch,
+						Text = "",
+						LayoutOrder = nextOrder(),
+						Activated = function()
+							picking(not picking())
+						end,
+						corner(4),
+						stroke(function()
+							return if picking() then ACCENT else STROKE
+						end),
+					}),
+					field(
+						function()
+							return rule().Hex or "none"
+						end,
+						70,
+						function(text)
+							local hex = Hex.Parse(text)
 
-						if hex then
-							change({ Hex = hex })
-						elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
-							change({ Hex = false })
+							if hex then
+								change({ Hex = hex })
+							elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
+								change({ Hex = false })
+							end
 						end
-					end
-				),
-				button({
-					Text = function()
-						return rule().Mode
-					end,
-					Width = 84,
-					Color = FIELD,
-					Activated = function()
-						change({ Mode = nextMode() })
-					end,
+					),
+					button({
+						Text = function()
+							return rule().Mode
+						end,
+						Width = 84,
+						Color = FIELD,
+						Activated = function()
+							change({ Mode = nextMode() })
+						end,
+					}),
+					button({
+						Text = "Aa",
+						Width = 28,
+						Color = function()
+							return if rule().CaseSensitive then ACCENT else FIELD
+						end,
+						Activated = function()
+							change({ CaseSensitive = if rule().CaseSensitive then false else true })
+						end,
+					}),
+					button({
+						Text = "▲",
+						Width = 24,
+						Color = FIELD,
+						Activated = function()
+							shift(-1)
+						end,
+					}),
+					button({
+						Text = "▼",
+						Width = 24,
+						Color = FIELD,
+						Activated = function()
+							shift(1)
+						end,
+					}),
 				}),
-				button({
-					Text = "Aa",
-					Width = 28,
-					Color = function()
-						return if rule().CaseSensitive then ACCENT else FIELD
-					end,
-					Activated = function()
-						change({ CaseSensitive = if rule().CaseSensitive then false else true })
-					end,
+				nameList(rule, change),
+				strip({
+					create("TextLabel")({
+						Size = UDim2.fromOffset(52, 24),
+						BackgroundTransparency = 1,
+						Text = "Icon id",
+						TextColor3 = MUTED,
+						TextSize = 14,
+						Font = Enum.Font.BuilderSansMedium,
+						LayoutOrder = nextOrder(),
+					}),
+					field(
+						function()
+							return rule().Icon or ""
+						end,
+						150,
+						function(text)
+							change({ Icon = Rules.CleanIcon(text) or false })
+						end
+					),
 				}),
-				button({
-					Text = "▲",
-					Width = 24,
-					Color = FIELD,
-					Activated = function()
-						shift(-1)
-					end,
-				}),
-				button({
-					Text = "▼",
-					Width = 24,
-					Color = FIELD,
-					Activated = function()
-						shift(1)
-					end,
-				}),
-			}),
-			nameList(rule, change),
-			strip({
-				create("TextLabel")({
-					Size = UDim2.fromOffset(52, 24),
-					BackgroundTransparency = 1,
-					Text = "Icon id",
-					TextColor3 = MUTED,
-					TextSize = 14,
-					Font = Enum.Font.BuilderSansMedium,
-					LayoutOrder = nextOrder(),
-				}),
-				field(
-					function()
-						return rule().Icon or ""
-					end,
-					150,
-					function(text)
-						change({ Icon = Rules.CleanIcon(text) or false })
-					end
-				),
-			}),
-			vide.show(picking, function()
-				return ColorWheel(function()
-					return rule().Hex or "FFFFFF"
-				end, function(hex)
-					change({ Hex = hex })
-				end, nextOrder())
-			end),
-		}),
+				vide.show(picking, function()
+					return ColorWheel(function()
+						return rule().Hex or "FFFFFF"
+					end, function(hex)
+						change({ Hex = hex })
+					end, nextOrder())
+				end),
+			})
+		end),
 	})
 end
 
@@ -755,6 +758,35 @@ end
 ]]
 local function ruleList(editor: RuleEditor): { any }
 	local query = vide.source("")
+	local limit = vide.source(PAGE)
+
+	--[[ @return number -- how many rules match the search ]]
+	local function matches(): number
+		local count = 0
+
+		for _, rule in editor.Rules() do
+			if found(rule.Text, query()) then
+				count += 1
+			end
+		end
+
+		return count
+	end
+
+	--[[ @return { number } -- the indexes of the matching rules that are built, up to the limit ]]
+	local function shown(): { number }
+		local out = {}
+
+		for index, rule in editor.Rules() do
+			if #out >= limit() then
+				break
+			elseif found(rule.Text, query()) then
+				table.insert(out, index)
+			end
+		end
+
+		return out
+	end
 
 	return {
 		searchBox(query),
@@ -770,9 +802,24 @@ local function ruleList(editor: RuleEditor): { any }
 				return #editor.Rules() > 0
 			end,
 			list(4),
-			vide.indexes(editor.Rules, function(rule: () -> Rules.Rule, index: number)
-				return ruleRow(editor, rule, index, query)
+			vide.values(shown, function(index: number)
+				return ruleRow(editor, function()
+					return editor.Rules()[index] or EMPTY_RULE
+				end, index, query)
 			end),
+		}),
+		strip({
+			button({
+				Text = function()
+					return `Show more ({matches() - limit()} left)`
+				end,
+				Visible = function()
+					return matches() > limit()
+				end,
+				Activated = function()
+					limit(limit() + PAGE)
+				end,
+			}),
 		}),
 		strip({
 			button({
