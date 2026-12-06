@@ -22,13 +22,6 @@ export type Rule = { Text: string, Hex: string, Icon: string?, Mode: string, Cas
 local Rules = {}
 
 --[=[
-	@prop STUDIO_ICONS string
-	@within Rules
-	Where Studio keeps its own class icons; add a class name and ".png".
-]=]
-Rules.STUDIO_ICONS = "rbxasset://studio_svg_textures/Shared/InsertableObjects/Dark/Standard/"
-
---[=[
 	@param text string -- what the user typed or what was saved
 	@return string? -- an rbxasset:// path as is, else the asset id's digits, else nil
 ]=]

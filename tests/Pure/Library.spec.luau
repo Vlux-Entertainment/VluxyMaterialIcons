@@ -35,10 +35,9 @@ return {
 		expect.equal(Lists.UniqueName({}, "Mine"), "Mine")
 	end,
 
-	["loading nothing gives an empty library"] = function(expect)
+	["loading nothing gives no rules of its own"] = function(expect)
 		local library = Library.Load(nil)
 
-		expect.equal(library.Active, "")
 		expect.equal(#library.Custom, 0)
 		expect.equal(#library.Mine, 0)
 	end,
@@ -83,5 +82,10 @@ return {
 		local library = Library.Load({ Mine = { { Text = "sfx", Hex = "112233", Icon = path, Mode = "Words" } } })
 
 		expect.equal(library.Mine[1].Icon, path)
+	end,
+
+	["a fresh install starts on the Material theme"] = function(expect)
+		expect.equal(Library.Load(nil).Active, "Material")
+		expect.equal(Library.Load({ Active = "" }).Active, "")
 	end,
 }

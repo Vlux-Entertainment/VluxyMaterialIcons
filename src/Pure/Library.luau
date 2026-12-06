@@ -107,6 +107,10 @@ function Library.Load(raw: any): Library
 
 	local library: Library = { Active = "", Custom = custom, Mine = loadRules(saved.Mine) }
 
+	if saved.Active == nil then
+		library.Active = Themes.Builtin[1].Name -- a fresh install starts on the default theme
+	end
+
 	if type(saved.Active) == "string" and Library.Find(library, saved.Active) then
 		library.Active = saved.Active
 	end

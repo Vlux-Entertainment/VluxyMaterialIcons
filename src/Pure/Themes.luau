@@ -20,16 +20,11 @@ export type Theme = { Name: string, Rules: { Rules.Rule } }
 --[[
 	@param text string -- comma-separated names, matched as whole words
 	@param hex string
-	@param class string? -- a class whose Studio icon the folder shows
+	@param icon string? -- an image asset id for the Explorer icon
 	@return Rules.Rule
 ]]
-local function rule(text: string, hex: string, class: string?): Rules.Rule
-	return {
-		Text = text,
-		Hex = hex,
-		Mode = "Words",
-		Icon = if class then `{Rules.STUDIO_ICONS}{class}.png` else nil,
-	}
+local function rule(text: string, hex: string, icon: string?): Rules.Rule
+	return { Text = text, Hex = hex, Mode = "Words", Icon = icon }
 end
 
 local TEMP = "temp, tmp, debris, trash, junk, old, backup, archive, unused, deprecated, wip, debug, ignore, cache, misc"
@@ -59,6 +54,27 @@ local ASSET = "asset, model, prop, mesh, part, object, decoration, deco, furnitu
 	@within Themes
 ]=]
 local Builtin: { Theme } = {
+	{
+		-- Material Icon Theme folder icons (MIT, see assets/folders); each tint is its icon's own colour
+		Name = "Material",
+		Rules = {
+			rule(TEMP, "0097A7", "139521905783604"),
+			rule(TEST, "00BFA5", "75061735582033"),
+			rule(CLIENT, "039BE5", "105886372340204"),
+			rule(SERVER, "FBC02D", "133142077124777"),
+			rule(SHARED, "AB47BC", "109710087018995"),
+			rule(DATA, "FFCA28", "73352861895848"),
+			rule(SOUND, "EF5350", "117913640738925"),
+			rule(NET, "FBC02D", "126190984819380"),
+			rule(UI, "AB47BC", "135178614896953"),
+			rule(MAP, "5C6BC0", "133423476940597"),
+			rule(CHAR, "FF5252", "105142509402683"),
+			rule(TOOL, "1E88E5", "135473152588370"),
+			rule(ANIM, "EC407A", "124692680998863"),
+			rule(VFX, "AB47BC", "127577659608963"),
+			rule(ASSET, "FBC02D", "105841506432439"),
+		},
+	},
 	{
 		Name = "Standard",
 		Rules = {
