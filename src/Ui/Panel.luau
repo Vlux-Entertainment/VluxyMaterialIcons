@@ -340,15 +340,29 @@ local function searchBox(query: any): any
 end
 
 --[[
+	@param text string -- names split by commas
+	@return { string } -- the names, trimmed, without empty ones
+]]
+local function split(text: string): { string }
+	local names = {}
+
+	for name in string.gmatch(text, "[^,]+") do
+		local trimmed = string.gsub(name, "^%s*(.-)%s*$", "%1")
+
+		if trimmed ~= "" then
+			table.insert(names, trimmed)
+		end
+	end
+
+	return names
+end
+
+--[[
 	@param text string -- a rule's text, names split by commas
 	@return string -- the first three names and how many more, so a long list fits one line
 ]]
 local function summary(text: string): string
-	local names = {}
-
-	for name in string.gmatch(text, "[^,]+") do
-		table.insert(names, (string.gsub(name, "^%s*(.-)%s*$", "%1")))
-	end
+	local names = split(text)
 
 	if #names == 0 then
 		return "(empty)"
@@ -357,6 +371,141 @@ local function summary(text: string): string
 	local shown = table.concat(names, ", ", 1, math.min(#names, 3))
 
 	return if #names > 3 then `{shown} +{#names - 3}` else shown
+end
+
+--[[
+	@param rule () -> Rules.Rule
+	@param change (patch: { [string]: any }) -> ()
+	@return Frame -- a folding "Names" list: one chip per name with a remove button, and a box to add more
+]]
+local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> ()): any
+	local open = vide.source(false)
+
+	local function names(): { string }
+		return split(rule().Text)
+	end
+
+	local function set(updated: { string })
+		change({ Text = table.concat(updated, ", ") })
+	end
+
+	return create("Frame")({
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = FIELD,
+		LayoutOrder = nextOrder(),
+		corner(4),
+		stroke(),
+		list(0),
+		create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 26),
+			BackgroundTransparency = 1,
+			Text = "",
+			LayoutOrder = 1,
+			Activated = function()
+				open(not open())
+			end,
+			padding(8, 0),
+			create("TextLabel")({
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Text = function()
+					return `Names ({#names()})`
+				end,
+				TextColor3 = TEXT,
+				TextSize = 13,
+				Font = Enum.Font.BuilderSansMedium,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			Icon(function()
+				return if open() then "ExpandMore" else "ChevronRight"
+			end, {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, 0.5),
+				ImageColor3 = MUTED,
+			}),
+		}),
+		create("Frame")({
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Visible = open,
+			padding(6, 6),
+			create("UIListLayout")({
+				Padding = UDim.new(0, 4),
+				FillDirection = Enum.FillDirection.Horizontal,
+				Wraps = true,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			vide.indexes(names, function(name: () -> string, index: number)
+				return create("Frame")({
+					Size = UDim2.fromOffset(0, 24),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundColor3 = HEADER,
+					LayoutOrder = index,
+					corner(12),
+					create("UIPadding")({ PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 2) }),
+					list(2, true),
+					create("TextLabel")({
+						Size = UDim2.fromScale(0, 1),
+						AutomaticSize = Enum.AutomaticSize.X,
+						BackgroundTransparency = 1,
+						Text = name,
+						TextColor3 = TEXT,
+						TextSize = 13,
+						Font = Enum.Font.BuilderSans,
+						LayoutOrder = 1,
+					}),
+					create("TextButton")({
+						Size = UDim2.fromOffset(20, 20),
+						BackgroundTransparency = 1,
+						Text = "",
+						LayoutOrder = 2,
+						Activated = function()
+							local kept = names()
+							table.remove(kept, index)
+							set(kept)
+						end,
+						Icon("Delete", {
+							Size = UDim2.fromOffset(14, 14),
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							Position = UDim2.fromScale(0.5, 0.5),
+							ImageColor3 = MUTED,
+						}),
+					}),
+				})
+			end),
+			create("TextBox")({
+				Size = UDim2.fromOffset(120, 24),
+				BackgroundColor3 = BACKGROUND,
+				Text = "",
+				PlaceholderText = "+ add name",
+				PlaceholderColor3 = MUTED,
+				TextColor3 = TEXT,
+				TextSize = 13,
+				Font = Enum.Font.BuilderSans,
+				ClearTextOnFocus = false,
+				LayoutOrder = 100000,
+				corner(12),
+				vide.action(function(box: Instance)
+					local input = box :: TextBox
+
+					input.FocusLost:Connect(function()
+						local added = split(input.Text)
+
+						if #added > 0 then
+							local all = names()
+							table.move(added, 1, #added, #all + 1, all)
+							set(all)
+						end
+
+						input.Text = ""
+					end)
+				end),
+			}),
+		}),
+	})
 end
 
 --[=[
@@ -552,34 +701,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					end,
 				}),
 			}),
-			create("TextBox")({
-				Size = UDim2.new(1, 0, 0, 24),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = FIELD,
-				Text = function()
-					return rule().Text
-				end,
-				PlaceholderText = "names, split by commas",
-				PlaceholderColor3 = MUTED,
-				TextColor3 = TEXT,
-				TextSize = 13,
-				Font = Enum.Font.BuilderSans,
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				ClearTextOnFocus = false,
-				LayoutOrder = nextOrder(),
-				corner(4),
-				stroke(),
-				padding(6, 5),
-				vide.action(function(box: Instance)
-					local input = box :: TextBox
-
-					input.FocusLost:Connect(function()
-						change({ Text = input.Text })
-						input.Text = rule().Text
-					end)
-				end),
-			}),
+			nameList(rule, change),
 			strip({
 				create("TextLabel")({
 					Size = UDim2.fromOffset(52, 24),
