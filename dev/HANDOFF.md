@@ -54,6 +54,11 @@ transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar butto
 - UI testing: `dev/preview.luau` mounts the panel in a play-test ScreenGui for clicking through
   with Studio MCP (the user allowed play-tests for this).
 
+- Review process the user set (2026-12-06): UX 6 rounds (3 Opus reviewers: designer, Roblox dev,
+  critic; then build; then an Opus Studio tester), then UI cleanup 3 rounds, then backend 2 rounds,
+  then open and merge the PR. Before each phase change a Fable agent reviews and decides tweaks or
+  extra passes. Reviewer notes live outside the repo; `dev/preview.luau` is the test harness.
+
 ## Next
 
 Branch `feat/ui-tabs` holds all of this; open a PR to `main` when the user is happy.
