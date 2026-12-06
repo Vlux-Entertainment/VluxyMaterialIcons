@@ -39,6 +39,7 @@ local ACCENT = Style.Accent
 local DANGER = Style.Danger
 local ROW_HEIGHT = Style.Height.Action
 local ROW_PADDING = 5
+local TOAST_CLEARANCE = Style.Height.Inline + Style.Space.M
 local BUTTON = 28
 local BUTTON_GAP = Style.Space.S
 local BUTTON_INSET = 6
@@ -553,6 +554,15 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 				vide.action(function(box: Instance)
 					local input = box :: TextBox
 
+					-- a rule with no names yet is a new one: start typing its first name
+					if vide.untrack(rule).Text == "" then
+						task.defer(function()
+							if input.Parent then
+								input:CaptureFocus()
+							end
+						end)
+					end
+
 					input.FocusLost:Connect(function()
 						local added = split(input.Text)
 
@@ -641,14 +651,25 @@ local function gridCell(selected: () -> boolean, props: { [any]: any }): any
 					end
 
 					local top = cell.AbsolutePosition.Y - scroller.AbsolutePosition.Y
-					local bottom = top + cell.AbsoluteSize.Y - scroller.AbsoluteWindowSize.Y
+					local bottom = top + cell.AbsoluteSize.Y + Style.Space.L - scroller.AbsoluteWindowSize.Y
 
 					if scroller.AbsoluteCanvasSize.Y < scroller.CanvasPosition.Y + top + cell.AbsoluteSize.Y then
 						continue
 					end
 
 					if bottom > 0 then
-						scroller.CanvasPosition += Vector2.new(0, bottom + Style.Space.M)
+						-- never past the open rule's header row: the rule list's rows sit two levels under the scroller
+						local row: Instance = cell
+
+						while row.Parent and row.Parent.Parent ~= scroller do
+							row = row.Parent :: Instance
+						end
+
+						local rowTop = if row:IsA("GuiObject")
+							then row.AbsolutePosition.Y - scroller.AbsolutePosition.Y
+							else bottom
+
+						scroller.CanvasPosition += Vector2.new(0, math.min(bottom, math.max(rowTop, 0)))
 					elseif top < 0 then
 						scroller.CanvasPosition += Vector2.new(0, top - Style.Space.M)
 					end
@@ -1131,9 +1152,10 @@ end
 --[[
 	@param editors { RuleEditor } -- shown one after another in one list, such as yours then the theme's
 	@param openKey vide.Source<number> -- the key of the open rule; a key is editor * KEY_SPAN + index
+	@param quiet () -> boolean -- true hides "No rules yet", for a theme that has no rules by design
 	@return { any } -- a search box and the rules; only the rows on screen are built
 ]]
-local function ruleList(editors: { RuleEditor }, openKey: any): { any }
+local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> boolean): { any }
 	local query = vide.source("")
 	local openExtra = vide.source(0)
 	local viewTop = vide.source(0)
@@ -1223,13 +1245,14 @@ local function ruleList(editors: { RuleEditor }, openKey: any): { any }
 			searchBox(query, "Search or type a folder name"),
 		}),
 		label("No rules yet", MUTED, function()
-			return #matching() == 0
+			return #matching() == 0 and not quiet()
 		end),
 		create("Frame")({
 			Size = function()
 				local count = #matching()
 
-				return UDim2.new(1, 0, 0, if count == 0 then 0 else top(count))
+				-- room under the last rule so the toast never covers it
+				return UDim2.new(1, 0, 0, if count == 0 then 0 else top(count) + TOAST_CLEARANCE)
 			end,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
@@ -1327,6 +1350,11 @@ local function Panel(
 		return theme ~= nil and not readOnly
 	end
 
+	--[[ @return boolean -- whether "None" (the Default theme) is picked; it has no rules to show ]]
+	local function noneOn(): boolean
+		return store.Active() == "Default"
+	end
+
 	local function names(): { string }
 		return Library.Names(current())
 	end
@@ -1350,8 +1378,14 @@ local function Panel(
 		end)
 	end
 
-	--[[ Picks the theme the panel shows and Apply uses. ]]
+	--[[ Picks the theme the panel shows and Apply uses, with its rules closed and scrolled to the top. ]]
 	local function pick(name: string)
+		local frame = scroller
+
+		if frame then
+			frame.CanvasPosition = Vector2.zero
+		end
+
 		openKey(0)
 		store.Active(name)
 		Store.Save(store)
@@ -1481,7 +1515,7 @@ local function Panel(
 		store.Custom(kept)
 
 		if store.Active() == name then
-			store.Active(Themes.Builtin[1].Name)
+			pick(Themes.Builtin[1].Name)
 		end
 
 		Store.Save(store)
@@ -2035,7 +2069,7 @@ local function Panel(
 						Position = UDim2.fromScale(1, 0.5),
 						ImageColor3 = MUTED,
 						Visible = function()
-							return not customOn()
+							return not customOn() and not noneOn()
 						end,
 						Hint.On("Read-only. Copy the theme to edit it."),
 					}),
@@ -2073,7 +2107,7 @@ local function Panel(
 	end
 
 	local function ui(): any
-		local listParts = ruleList({ themeEditor }, openKey)
+		local listParts = ruleList({ themeEditor }, openKey, noneOn)
 		local search = table.remove(listParts, 1)
 
 		return create("Frame")({
@@ -2131,9 +2165,7 @@ local function Panel(
 					PaddingLeft = UDim.new(0, Style.Space.M),
 					PaddingRight = UDim.new(0, Style.Space.M),
 					PaddingTop = UDim.new(0, Style.Space.M),
-					PaddingBottom = function()
-						return UDim.new(0, if toast() ~= "" then Style.Height.Inline + Style.Space.M else Style.Space.M)
-					end,
+					PaddingBottom = UDim.new(0, Style.Space.M),
 				}),
 				list(Style.Space.S),
 				table.unpack(listParts),
