@@ -30,6 +30,7 @@ local STROKE = Color3.fromRGB(44, 46, 52)
 local TEXT = Color3.fromRGB(236, 237, 240)
 local MUTED = Color3.fromRGB(139, 142, 150)
 local ACCENT = Color3.fromRGB(160, 120, 240)
+local DANGER = Color3.fromRGB(220, 70, 70)
 local SHADOW = "rbxassetid://6014261993" -- Roblox's 9-slice drop shadow
 
 local order = 0
@@ -202,17 +203,30 @@ end
 	@param color any -- Color3 or a source of one
 	@param visible any -- boolean or a source of one
 	@param activated () -> ()
-	@return TextButton -- a square button on the right of a list row
+	@return TextButton -- a square button on the right of a list row; Delete asks for a second click
 ]]
 local function rowButton(icon: string, x: number, color: any, visible: any, activated: () -> ()): any
+	local armed = vide.source(false)
+	local confirm = icon == "Delete"
+
 	return create("TextButton")({
 		Size = UDim2.fromOffset(32, 32),
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -x, 0.5, 0),
-		BackgroundColor3 = color,
+		BackgroundColor3 = function()
+			return if armed() then DANGER elseif type(color) == "function" then color() else color
+		end,
 		Text = "",
 		Visible = visible,
-		Activated = activated,
+		Activated = function()
+			if not confirm or armed() then
+				armed(false)
+				activated()
+			else
+				armed(true)
+				task.delay(3, armed, false)
+			end
+		end,
 		corner(4),
 		Icon(icon, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
