@@ -48,8 +48,6 @@ export type Writes = {
 	.RenameShared (string, string, number) -> boolean -- Writes.RenameShared as one undo step
 	.SetApplied (string, number) -> boolean -- Writes.SetApplied as one undo step
 	.Raw Writes -- the same writes unrecorded, for use inside another recording (Apply's)
-	.Save ({ Themes.Theme }) -> boolean -- replaces the place's shared themes, as one undo step
-	.Remove () -> boolean -- stops sharing every theme, as one undo step
 	.Destroy () -> ()
 ]=]
 export type PlaceConfig = {
@@ -58,8 +56,6 @@ export type PlaceConfig = {
 	RenameShared: (string, string, number) -> boolean,
 	SetApplied: (string, number) -> boolean,
 	Raw: Writes,
-	Save: ({ Themes.Theme }) -> boolean,
-	Remove: () -> boolean,
 	Destroy: () -> (),
 }
 
@@ -301,20 +297,6 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 			end)
 		end,
 		Raw = raw,
-		Save = function(themes)
-			return recorded("VluxyMaterialIcons: share themes", function()
-				return write(function(data)
-					data.Themes = themes
-				end)
-			end)
-		end,
-		Remove = function()
-			return recorded("VluxyMaterialIcons: stop sharing", function()
-				return write(function(data)
-					data.Themes = {}
-				end)
-			end)
-		end,
 		Destroy = function()
 			if watched then
 				watched:Disconnect()

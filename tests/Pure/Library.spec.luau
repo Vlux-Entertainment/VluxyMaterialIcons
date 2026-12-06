@@ -177,4 +177,44 @@ return {
 		expect.equal(names.Theirs, nil)
 		expect.equal(names.Nobody, nil)
 	end,
+
+	["renaming a theme changes only that theme, in a copy"] = function(expect)
+		local custom = { { Name = "A", Rules = {} }, { Name = "B", Rules = {} } }
+		local renamed = Library.Rename(custom, "A", "C")
+
+		expect.equal(renamed[1].Name, "C")
+		expect.equal(renamed[2], custom[2])
+		expect.equal(custom[1].Name, "A")
+	end,
+
+	["a rename is refused for an empty, same, taken or shown name"] = function(expect)
+		local library = {
+			Active = "A",
+			Custom = { { Name = "A", Rules = {} }, { Name = "B", Rules = {} } },
+			Place = { { Name = "T (place)", Rules = {}, Owner = 8 } },
+			Me = 7,
+		}
+
+		expect.equal(Library.CanRename(library, "A", "Z"), true)
+		expect.equal(Library.CanRename(library, "A", ""), false)
+		expect.equal(Library.CanRename(library, "A", "A"), false)
+		expect.equal(Library.CanRename(library, "A", "B"), false)
+		expect.equal(Library.CanRename(library, "A", "none"), false)
+		expect.equal(Library.CanRename(library, "A", "T"), false)
+		expect.equal(Library.CanRename(library, "A", "Z (place)"), false)
+	end,
+
+	["a name a teammate shares gets a free one"] = function(expect)
+		local library = {
+			Active = "T",
+			Custom = { { Name = "T", Rules = {} } },
+			Place = { { Name = "T (place)", Rules = {}, Owner = 8 } },
+			Me = 7,
+		}
+
+		expect.equal(Library.FreeName(library, "T"), "T 2")
+		expect.equal(Library.FreeName(library, "Free"), nil)
+		expect.equal(Library.DisplayName("Default"), "None")
+		expect.equal(Library.DisplayName("T (place)"), "T")
+	end,
 }

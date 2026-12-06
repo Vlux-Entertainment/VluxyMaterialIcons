@@ -10,22 +10,16 @@
 
 local Hint = require("./Hint")
 local Icon = require("./Icons")
+local Kit = require("./Kit")
 local Style = require("./Style")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
+local corner = Kit.Corner
 
 local ROW = Style.Height.Action
 
 local Controls = {}
-
---[[
-	@param radius number
-	@return UICorner
-]]
-local function corner(radius: number): any
-	return create("UICorner")({ CornerRadius = UDim.new(0, radius) })
-end
 
 --[[
 	@param text string
@@ -37,7 +31,7 @@ local function title(text: string, width: UDim): any
 		Size = UDim2.new(width, UDim.new(1, 0)),
 		BackgroundTransparency = 1,
 		Text = text,
-		TextColor3 = Style.Subtle,
+		TextColor3 = Style.TextDim,
 		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -93,7 +87,7 @@ function Controls.Toggle(props: ToggleProps): any
 				Position = function()
 					return UDim2.new(0, 3 + 16 * knob(), 0.5, 0)
 				end,
-				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundColor3 = Style.White,
 				corner(8),
 			}),
 		}),
@@ -177,7 +171,7 @@ function Controls.Dropdown(props: DropdownProps): any
 			Icon("ExpandMore", {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -6, 0.5, 0),
-				ImageColor3 = Style.Muted,
+				ImageColor3 = Style.TextFaint,
 				Rotation = function()
 					return if open() then 180 else 0
 				end,
@@ -200,7 +194,7 @@ function Controls.Dropdown(props: DropdownProps): any
 						end,
 						Text = if props.Names then props.Names[option] or option else option,
 						TextColor3 = function()
-							return if props.Value() == option then Style.Text else Style.Subtle
+							return if props.Value() == option then Style.Text else Style.TextDim
 						end,
 						TextSize = Style.Size.Body,
 						Font = Enum.Font.BuilderSans,
@@ -219,13 +213,13 @@ function Controls.Dropdown(props: DropdownProps): any
 				)
 			end
 
-			return create("Frame")({
+			return Kit.Own(create("Frame")({
 				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				LayoutOrder = 1,
 				table.unpack(items),
-			})
+			}))
 		end),
 	})
 
@@ -246,7 +240,7 @@ function Controls.Dropdown(props: DropdownProps): any
 					else UDim2.new(labelWidth, -Style.Space.M, 0, Style.Height.Inline),
 				BackgroundTransparency = 1,
 				Text = props.Label,
-				TextColor3 = Style.Subtle,
+				TextColor3 = Style.TextDim,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,

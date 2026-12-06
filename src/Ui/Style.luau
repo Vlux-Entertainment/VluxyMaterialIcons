@@ -15,8 +15,9 @@ local Style = {
 	Stroke = Color3.fromRGB(44, 46, 52),
 	InputStroke = Color3.fromRGB(64, 67, 74),
 	Text = Color3.fromRGB(236, 237, 240),
-	Muted = Color3.fromRGB(150, 153, 161),
-	Subtle = Color3.fromRGB(168, 171, 180),
+	TextFaint = Color3.fromRGB(150, 153, 161),
+	TextDim = Color3.fromRGB(168, 171, 180),
+	White = Color3.new(1, 1, 1),
 	Divider = Color3.fromRGB(36, 38, 44),
 	Selected = Color3.fromRGB(38, 34, 52),
 	Tooltip = Color3.fromRGB(52, 54, 62),
@@ -30,6 +31,15 @@ local Style = {
 	Radius = { S = 4, M = 6, L = 8 },
 	Size = { Title = 15, Row = 14, Body = 13, Caption = 12 },
 	Height = { Inline = 24, Action = 32 },
+	Icon = { S = 14, M = 16, L = 20 },
+	Button = 28,
+	ButtonInset = 6,
+	RowPadding = 5,
+	Swatch = 20,
+	LabelWidth = 48,
+	HexWidth = 88,
+	NameInputWidth = 120,
+	ApplyWidth = 72,
 }
 
 return Style

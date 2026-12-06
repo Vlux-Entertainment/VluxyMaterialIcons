@@ -18,8 +18,6 @@ local vide = require("../Packages/vide")
 local create = vide.create :: any
 
 local MAX_WIDTH = 240
-local TEXT_SIZE = Style.Size.Body
-local FONT = Enum.Font.BuilderSans
 
 local shown = vide.source(nil :: { Text: string, At: Vector2 }?)
 local origin = vide.source(Vector2.zero)
@@ -77,7 +75,8 @@ end
 	@return Vector2 -- the hint's size for its text: one line when it fits, wrapped at MAX_WIDTH
 ]]
 local function measure(text: string): Vector2
-	local size = TextService:GetTextSize(text, TEXT_SIZE, FONT, Vector2.new(MAX_WIDTH - 16, math.huge))
+	local size =
+		TextService:GetTextSize(text, Style.Size.Body, Enum.Font.BuilderSans, Vector2.new(MAX_WIDTH - 16, math.huge))
 
 	return Vector2.new(math.ceil(size.X) + 16, math.ceil(size.Y) + 10)
 end
@@ -138,8 +137,8 @@ function Hint.Layer(): any
 				return if hint then hint.Text else ""
 			end,
 			TextColor3 = Style.Text,
-			TextSize = TEXT_SIZE,
-			Font = FONT,
+			TextSize = Style.Size.Body,
+			Font = Enum.Font.BuilderSans,
 			TextWrapped = true,
 			ZIndex = 100,
 			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.M) }),

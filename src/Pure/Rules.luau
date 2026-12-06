@@ -187,10 +187,11 @@ end
 --[=[
 	@param name string
 	@param rules { Rule } -- in priority order within each kind
+	@param nameWords { string }? -- `Rules.Words(name)`, when the caller already has it
 	@return Rule? -- the winning rule, or nil when none matches
 ]=]
-function Rules.Match(name: string, rules: { Rule }): Rule?
-	local words = Rules.Words(name)
+function Rules.Match(name: string, rules: { Rule }, nameWords: { string }?): Rule?
+	local words = nameWords or Rules.Words(name)
 	local list = compile(rules)
 
 	if list.AllWords then

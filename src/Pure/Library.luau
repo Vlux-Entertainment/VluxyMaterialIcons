@@ -287,6 +287,77 @@ function Library.Names(library: Library): { string }
 end
 
 --[=[
+	@prop ShownNames { [string]: string }
+	@within Library
+	The names the panel shows for built-in themes whose own names are not for people.
+]=]
+Library.ShownNames =
+	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" } :: { [string]: string }
+
+--[=[
+	@param name string
+	@return string -- a theme's name as shown: "None" for Default, place themes without " (place)"
+]=]
+function Library.DisplayName(name: string): string
+	return Library.ShownNames[name] or Library.StripPlace(name)
+end
+
+--[=[
+	@param custom { Themes.Theme }
+	@param old string
+	@param new string
+	@return { Themes.Theme } -- a copy of `custom` with the theme called `old` renamed to `new`
+]=]
+function Library.Rename(custom: { Themes.Theme }, old: string, new: string): { Themes.Theme }
+	local updated = {}
+
+	for _, theme in custom do
+		table.insert(updated, if theme.Name == old then { Name = new, Rules = theme.Rules } else theme)
+	end
+
+	return updated
+end
+
+--[=[
+	@param library Library
+	@param old string -- a custom theme's name
+	@param new string -- the typed name, already trimmed
+	@return boolean -- whether `old` may be renamed to `new`: not empty, not the same, and not taken
+]=]
+function Library.CanRename(library: Library, old: string, new: string): boolean
+	if new == "" or new == old or Library.PlaceTaken(library, new) or string.find(new, "%(place%)$") then
+		return false
+	end
+
+	for _, shown in Library.ShownNames do
+		if string.lower(shown) == string.lower(new) then
+			return false
+		end
+	end
+
+	return table.find(Library.Names(library), new) == nil
+end
+
+--[=[
+	@param library Library
+	@param name string -- a custom theme's name
+	@return string? -- a free name for it when a teammate shares one called `name`, else nil
+]=]
+function Library.FreeName(library: Library, name: string): string?
+	if not Library.PlaceTaken(library, name) then
+		return nil
+	end
+
+	local taken = Library.Names(library)
+
+	for _, theme in library.Place or {} :: { Themes.Theme } do
+		table.insert(taken, Library.StripPlace(theme.Name))
+	end
+
+	return Lists.UniqueName(taken, name)
+end
+
+--[=[
 	The user's own rules always win; the active theme is only asked when none of them matches.
 
 	@param library Library

@@ -43,7 +43,9 @@ trove:Add(tint.Destroy)
 local place = PlaceConfig.new(store)
 
 trove:Add(place.Destroy)
-trove:Add(Panel(store, tint, place, widget))
+local unmount, actions = Panel(store, tint, place, widget)
+
+trove:Add(unmount)
 
 trove:Connect(button.Click, function()
 	widget.Enabled = not widget.Enabled
@@ -53,7 +55,7 @@ trove:Connect(widget:GetPropertyChangedSignal("Enabled"), function()
 end)
 button:SetActive(widget.Enabled)
 
-trove:Connect(applyButton.Click, tint.Apply)
+trove:Connect(applyButton.Click, actions.Apply)
 
 plugin.Unloading:Once(function()
 	trove:Destroy()
