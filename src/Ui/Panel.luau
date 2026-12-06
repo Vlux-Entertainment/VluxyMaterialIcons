@@ -40,6 +40,7 @@ local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local SEARCH_AFTER = 8
+local SHOWN_NAMES = { Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
 local KIND_HINTS = {
 	MaterialIcons = "Material folder icons by name",
 	StandardColored = "Colours only, no icons",
@@ -569,7 +570,28 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 		stroke(),
 		padding(6, 6),
 		list(6),
-		searchBox(query, "Search icons"),
+		searchBox(query, "Search icons or paste an image id"),
+		create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 26),
+			BackgroundColor3 = CARD,
+			Text = function()
+				return `Use image {Rules.CleanIcon(query()) or ""}`
+			end,
+			TextColor3 = ACCENT,
+			TextSize = 13,
+			Font = Enum.Font.BuilderSansMedium,
+			LayoutOrder = nextOrder(),
+			Visible = function()
+				local id = Rules.CleanIcon(query())
+
+				return id ~= nil and (#id >= 5 or string.sub(id, 1, 11) == "rbxasset://")
+			end,
+			Activated = function()
+				pick(Rules.CleanIcon(query()))
+			end,
+			corner(4),
+			stroke(ACCENT),
+		}),
 		create("Frame")({
 			Size = UDim2.fromScale(1, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
@@ -719,16 +741,16 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			end, function()
 				shift(0)
 			end),
-			rowButton("ExpandMore", 40, CARD, function()
+			rowButton("ArrowDown", 40, CARD, function()
 				return editor.Editable() and (hovered() or open()) and index < #editor.Rules()
 			end, function()
 				shift(1)
 			end, "Move down"),
-			rowButton("ExpandMore", 76, CARD, function()
+			rowButton("ArrowUp", 76, CARD, function()
 				return editor.Editable() and (hovered() or open()) and index > 1
 			end, function()
 				shift(-1)
-			end, "Move up: higher rules win", nil, 180),
+			end, "Move up: higher rules win"),
 		}),
 		vide.show(function()
 			return open() and editor.Editable()
@@ -757,7 +779,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					}),
 					field(
 						function()
-							return rule().Hex or "none"
+							local hex = rule().Hex
+
+							return if hex then "#" .. hex else "none"
 						end,
 						70,
 						function(text)
@@ -813,7 +837,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 							return if pickingIcon() then ACCENT else STROKE
 						end),
 						Hint.On(function()
-							return if rule().Icon then "Pick another icon" else "No icon: tint only. Click to pick one"
+							return if rule().Icon
+								then "Change the icon"
+								else "No icon: tint only. Click to pick one or paste an id"
 						end),
 						Icon("Add", {
 							Size = UDim2.fromOffset(14, 14),
@@ -835,17 +861,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 							end,
 						}),
 					}),
-					field(
-						function()
-							return rule().Icon or ""
-						end,
-						180,
-						function(text)
-							change({ Icon = Rules.CleanIcon(text) or false })
-						end,
-						"Icon: image id or link",
-						"Paste an image asset id or its link"
-					),
 				}),
 				vide.show(pickingIcon, function()
 					return iconGrid(function()
@@ -1047,7 +1062,7 @@ local function Panel(
 
 	--[[ @return string -- a theme's name as shown: "None" for Default, place themes without " (place)" ]]
 	local function displayName(name: string): string
-		return if name == "Default" then "None" else (string.gsub(name, " %(place%)$", ""))
+		return SHOWN_NAMES[name] or (string.gsub(name, " %(place%)$", ""))
 	end
 
 	--[[ @return Themes.Theme?, boolean -- the picked theme, and whether it is read-only ]]
@@ -1282,6 +1297,11 @@ local function Panel(
 			return if theme then theme.Rules[#theme.Rules] else nil
 		end
 
+		--[[ @return boolean -- whether Apply has nothing new to do: the place already has this theme as it is ]]
+		local function quiet(): boolean
+			return applied() and not changed()
+		end
+
 		--[[ @return number -- how many icon buttons the row shows, so Apply sits left of them ]]
 		local function buttons(): number
 			return if none() then 0 elseif readOnly() then 1 else 2
@@ -1410,11 +1430,15 @@ local function Panel(
 					return UDim2.new(1, -4 - 36 * buttons(), 0.5, 0)
 				end,
 				Visible = on,
-				BackgroundColor3 = ACCENT,
+				BackgroundColor3 = function()
+					return if quiet() then CARD else ACCENT
+				end,
 				Text = function()
 					return if applied() then "Reapply" else "Apply"
 				end,
-				TextColor3 = TEXT,
+				TextColor3 = function()
+					return if quiet() then ACCENT else TEXT
+				end,
 				TextSize = 13,
 				Font = Enum.Font.BuilderSansBold,
 				Activated = apply,
@@ -1424,17 +1448,7 @@ local function Panel(
 						else "Set every folder and model in the place now. Apply again after renames."
 				end),
 				corner(4),
-				sheen(190),
-				create("Frame")({
-					Size = UDim2.fromOffset(8, 8),
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.new(1, -2, 0, 2),
-					BackgroundColor3 = Color3.fromRGB(255, 200, 80),
-					Visible = function()
-						return applied() and changed()
-					end,
-					corner(4),
-				}),
+				stroke(ACCENT),
 			}),
 		})
 	end
