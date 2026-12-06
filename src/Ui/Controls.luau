@@ -323,8 +323,9 @@ function Controls.Dropdown(props: DropdownProps): any
 							return if props.Value() == option then 0 else 1
 						end,
 						Text = option,
-						TextColor3 = function()
-							return if props.Value() == option then Style.Text else Style.Muted
+						TextColor3 = Style.Text,
+						TextTransparency = function()
+							return if props.Value() == option then 0 else 0.15
 						end,
 						TextSize = 13,
 						Font = Enum.Font.BuilderSans,

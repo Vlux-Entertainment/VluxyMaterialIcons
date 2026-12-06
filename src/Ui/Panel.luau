@@ -396,7 +396,7 @@ local function summary(text: string): string
 	local names = split(text)
 
 	if #names == 0 then
-		return "(empty)"
+		return "New rule"
 	end
 
 	local shown = table.concat(names, ", ", 1, math.min(#names, 3))
@@ -1160,24 +1160,20 @@ local function Panel(
 				Visible = function()
 					return not none()
 				end,
+				RichText = true,
 				Text = function()
 					local theme = Library.Find(current(), name())
 					local count = if theme then #theme.Rules else 0
+					local rules = `{count} rule{if count == 1 then "" else "s"}`
 
-					return `{count} rule{if count == 1 then "" else "s"}`
+					return if applied()
+						then `{rules}   <font color="#{ACCENT:ToHex()}"><b>● Applied</b></font>`
+						else rules
 				end,
 				TextColor3 = MUTED,
 				TextSize = 12,
 				Font = Enum.Font.BuilderSans,
 				TextXAlignment = Enum.TextXAlignment.Left,
-			}),
-			Icon("Check", {
-				Size = UDim2.fromOffset(16, 16),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(22, 30),
-				ImageColor3 = ACCENT,
-				Visible = applied,
-				Hint.On("Applied to this place"),
 			}),
 			rowButton("Delete", 4, CARD, function()
 				return not readOnly()

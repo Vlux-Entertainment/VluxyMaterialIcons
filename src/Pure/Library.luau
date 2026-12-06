@@ -39,7 +39,7 @@ Library.Modes = { "Words", "Contains", "StartsWith", "EndsWith", "Strict" }
 	@return Rules.Rule -- the rule the panel adds when "Add rule" is pressed
 ]=]
 function Library.NewRule(): Rules.Rule
-	return { Text = "name", Hex = "FFB74D", Mode = "Words" }
+	return { Text = "", Hex = "FFB74D", Mode = "Words" }
 end
 
 --[[
@@ -219,8 +219,16 @@ function Library.Names(library: Library): { string }
 		table.insert(names, theme.Name)
 	end
 
+	local mine: { [string]: boolean } = {}
+
+	for _, theme in library.Custom do
+		mine[theme.Name .. PLACE_SUFFIX] = true
+	end
+
 	for _, theme in library.Place or {} :: { Themes.Theme } do
-		table.insert(names, theme.Name)
+		if not mine[theme.Name] then
+			table.insert(names, theme.Name) -- a theme you shared yourself is listed once, as yours
+		end
 	end
 
 	return names

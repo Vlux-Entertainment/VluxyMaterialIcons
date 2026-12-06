@@ -125,4 +125,15 @@ return {
 		expect.equal(Library.Kind(library, "MaterialIcons"), "Built in")
 		expect.equal(select(2, Library.Find(library, "Ours (place)")), true)
 	end,
+
+	["a theme you shared yourself is listed once"] = function(expect)
+		local library = Library.Load({ Custom = { { Name = "Ours", Rules = {} } } })
+		library.Place =
+			Library.LoadPlace({ Themes = { { Name = "Ours", Rules = {} }, { Name = "Theirs", Rules = {} } } })
+
+		local names = table.concat(Library.Names(library), ",")
+
+		expect.equal(string.find(names, "Ours (place)", 1, true), nil)
+		expect.equal(string.find(names, "Theirs (place)", 1, true) ~= nil, true)
+	end,
 }

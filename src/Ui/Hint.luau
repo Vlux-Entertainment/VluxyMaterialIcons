@@ -4,23 +4,31 @@
 --[=[
 	Hover hints: short help that shows next to the pointer, so the panel itself stays free of
 	explanations. `Hint.On(text)` goes in any GuiObject's children; `Hint.Layer()` goes once at the
-	top of the panel and draws the hint that is showing.
+	top of the panel and draws the hint that is showing, kept inside the panel.
 
 	@class Hint
 ]=]
+
+local GuiService = game:GetService("GuiService")
+local TextService = game:GetService("TextService")
 
 local Style = require("./Style")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
 
+local MAX_WIDTH = 240
+local TEXT_SIZE = 13
+local FONT = Enum.Font.BuilderSans
+
 local shown = vide.source(nil :: { Text: string, At: Vector2 }?)
 local origin = vide.source(Vector2.zero)
+local area = vide.source(Vector2.new(545, 900))
 
 local Hint = {}
 
 --[=[
-	@param text string | () -> string
+	@param text string | () -> string -- an empty text shows no hint
 	@return any -- a vide action: put it in a GuiObject's children to give it a hint
 ]=]
 function Hint.On(text: any): any
@@ -37,21 +45,41 @@ function Hint.On(text: any): any
 			shown(if hint == "" then nil else { Text = hint, At = Vector2.new(x, y) })
 		end
 
+		local function hide()
+			shown(nil)
+		end
+
 		object.MouseEnter:Connect(show)
 		object.MouseMoved:Connect(show)
-		object.MouseLeave:Connect(function()
-			shown(nil)
-		end)
-		object.Destroying:Connect(function()
-			shown(nil)
+		object.MouseLeave:Connect(hide)
+		object.Destroying:Connect(hide)
+		object.InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				hide()
+			end
 		end)
 	end)
 end
 
+--[[
+	@return Vector2 -- the hint's size for its text: one line when it fits, wrapped at MAX_WIDTH
+]]
+local function measure(text: string): Vector2
+	local size = TextService:GetTextSize(text, TEXT_SIZE, FONT, Vector2.new(MAX_WIDTH - 16, math.huge))
+
+	return Vector2.new(math.ceil(size.X) + 16, math.ceil(size.Y) + 10)
+end
+
 --[=[
-	@return Frame -- the hint, drawn above everything else in the panel
+	@return Frame -- the hint layer, drawn above everything else in the panel
 ]=]
 function Hint.Layer(): any
+	local function size(): Vector2
+		local hint = shown()
+
+		return if hint then measure(hint.Text) else Vector2.zero
+	end
+
 	return create("Frame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
@@ -59,21 +87,33 @@ function Hint.Layer(): any
 		vide.action(function(instance: Instance)
 			local frame = instance :: GuiObject
 
-			local function measure()
-				origin(frame.AbsolutePosition)
+			local function update()
+				-- pointer positions include the top bar inset in a ScreenGui that does not ignore it
+				local gui = frame:FindFirstAncestorWhichIsA("ScreenGui")
+				local inset = if gui and not gui.IgnoreGuiInset then GuiService:GetGuiInset() else Vector2.zero
+
+				origin(frame.AbsolutePosition + inset)
+				area(frame.AbsoluteSize)
 			end
 
-			frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(measure)
-			measure()
+			frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(update)
+			frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+			update()
 		end),
 		create("TextLabel")({
-			AutomaticSize = Enum.AutomaticSize.XY,
-			Size = UDim2.fromOffset(0, 0),
+			Size = function()
+				local box = size()
+
+				return UDim2.fromOffset(box.X, box.Y)
+			end,
 			Position = function()
 				local hint = shown()
+				local box = size()
 				local at = if hint then hint.At - origin() else Vector2.zero
+				local x = math.clamp(at.X + 12, 4, math.max(area().X - box.X - 4, 4))
+				local y = if at.Y + 20 + box.Y > area().Y then at.Y - box.Y - 8 else at.Y + 20
 
-				return UDim2.fromOffset(at.X + 14, at.Y + 18)
+				return UDim2.fromOffset(x, y)
 			end,
 			Visible = function()
 				return shown() ~= nil
@@ -85,17 +125,10 @@ function Hint.Layer(): any
 				return if hint then hint.Text else ""
 			end,
 			TextColor3 = Style.Text,
-			TextSize = 13,
-			Font = Enum.Font.BuilderSans,
+			TextSize = TEXT_SIZE,
+			Font = FONT,
 			TextWrapped = true,
 			ZIndex = 100,
-			create("UISizeConstraint")({ MaxSize = Vector2.new(240, math.huge) }),
-			create("UIPadding")({
-				PaddingLeft = UDim.new(0, 8),
-				PaddingRight = UDim.new(0, 8),
-				PaddingTop = UDim.new(0, 5),
-				PaddingBottom = UDim.new(0, 5),
-			}),
 			create("UICorner")({ CornerRadius = UDim.new(0, 5) }),
 			create("UIStroke")({ Color = Style.Stroke }),
 		}),
