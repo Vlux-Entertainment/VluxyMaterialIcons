@@ -31,9 +31,11 @@ local TEXT = Color3.fromRGB(236, 237, 240)
 local MUTED = Color3.fromRGB(139, 142, 150)
 local ACCENT = Color3.fromRGB(160, 120, 240)
 local DANGER = Color3.fromRGB(220, 70, 70)
-local PAGE = 25
+local ROW_HEIGHT = 40
+local ROW_GAP = 4
+local ROW_STEP = ROW_HEIGHT + ROW_GAP
+local ROW_PADDING = 5
 local EMPTY_RULE = { Text = "", Mode = "Words" }
-local SHADOW = "rbxassetid://6014261993" -- Roblox's 9-slice drop shadow
 
 local order = 0
 
@@ -537,11 +539,13 @@ type RuleEditor = { Rules: () -> { Rules.Rule }, Editable: () -> boolean, Set: (
 	@param editor RuleEditor
 	@param rule () -> Rules.Rule
 	@param index number
-	@param query () -> string
+	@param openIndex vide.Source<number> -- the one rule whose editor is open, 0 for none
 	@return Frame -- one rule: preview, text and mode, gear and delete; the gear opens its editor
 ]]
-local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, query: () -> string): any
-	local open = vide.source(false)
+local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number, openIndex: any): any
+	local function open(): boolean
+		return openIndex() == index
+	end
 	local picking = vide.source(false)
 
 	--[[ Edits one field of this rule, when the list can be edited. ]]
@@ -586,10 +590,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = function()
 			return if open() then HEADER else BACKGROUND
-		end,
-		LayoutOrder = index,
-		Visible = function()
-			return found(rule().Text, query())
 		end,
 		corner(4),
 		stroke(function()
@@ -636,7 +636,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				end,
 				editor.Editable,
 				function()
-					open(not open())
+					openIndex(if open() then 0 else index)
 				end
 			),
 			rowButton("Delete", 4, CARD, editor.Editable, function()
@@ -758,34 +758,62 @@ end
 ]]
 local function ruleList(editor: RuleEditor): { any }
 	local query = vide.source("")
-	local limit = vide.source(PAGE)
+	local openIndex = vide.source(0)
+	local openExtra = vide.source(0)
+	local viewTop = vide.source(0)
+	local viewHeight = vide.source(600)
 
-	--[[ @return number -- how many rules match the search ]]
-	local function matches(): number
-		local count = 0
-
-		for _, rule in editor.Rules() do
-			if found(rule.Text, query()) then
-				count += 1
-			end
-		end
-
-		return count
-	end
-
-	--[[ @return { number } -- the indexes of the matching rules that are built, up to the limit ]]
-	local function shown(): { number }
+	--[[ @return { number } -- the indexes of the rules that match the search, in order ]]
+	local function matching(): { number }
 		local out = {}
 
 		for index, rule in editor.Rules() do
-			if #out >= limit() then
-				break
-			elseif found(rule.Text, query()) then
+			if found(rule.Text, query()) then
 				table.insert(out, index)
 			end
 		end
 
 		return out
+	end
+
+	--[[ @return { [number]: number } -- each matching rule's slot in the list, from 0 ]]
+	local function slots(): { [number]: number }
+		local out = {}
+
+		for slot, index in matching() do
+			out[index] = slot - 1
+		end
+
+		return out
+	end
+
+	--[[ @return number -- the slot of the open rule, or nil when it is closed or filtered out ]]
+	local function openSlot(): number?
+		return slots()[openIndex()]
+	end
+
+	--[[ @return number -- the top of a slot, counting the open editor's height above it ]]
+	local function top(slot: number): number
+		local at = openSlot()
+
+		return slot * ROW_STEP + if at and slot > at then openExtra() else 0
+	end
+
+	--[[ @return { number } -- the rules on screen plus a few each side; only these are built ]]
+	local function shown(): { number }
+		local hits = matching()
+		local at = openSlot()
+		local function slotAt(y: number): number
+			if at and y > top(at) + ROW_STEP then
+				y -= openExtra()
+			end
+
+			return math.floor(y / ROW_STEP)
+		end
+		local first = math.max(slotAt(viewTop()) - ROW_PADDING, 0)
+		local last = math.min(slotAt(viewTop() + viewHeight()) + ROW_PADDING, #hits - 1)
+
+		return table.move(hits, first + 1, last + 1, 1, {})
 	end
 
 	return {
@@ -794,32 +822,57 @@ local function ruleList(editor: RuleEditor): { any }
 			return #editor.Rules() == 0
 		end),
 		create("Frame")({
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = function()
+				local count = #matching()
+
+				return UDim2.new(1, 0, 0, if count == 0 then 0 else top(count) - ROW_GAP)
+			end,
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
-			Visible = function()
-				return #editor.Rules() > 0
-			end,
-			list(4),
-			vide.values(shown, function(index: number)
-				return ruleRow(editor, function()
-					return editor.Rules()[index] or EMPTY_RULE
-				end, index, query)
+			vide.action(function(instance: Instance)
+				local container = instance :: GuiObject
+
+				task.defer(function()
+					local scroller = container:FindFirstAncestorWhichIsA("ScrollingFrame")
+
+					if not scroller then
+						return
+					end
+
+					local function measure()
+						viewTop(scroller.AbsolutePosition.Y - container.AbsolutePosition.Y)
+						viewHeight(scroller.AbsoluteSize.Y)
+					end
+
+					container:GetPropertyChangedSignal("AbsolutePosition"):Connect(measure)
+					scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+					measure()
+				end)
 			end),
-		}),
-		strip({
-			button({
-				Text = function()
-					return `Show more ({matches() - limit()} left)`
-				end,
-				Visible = function()
-					return matches() > limit()
-				end,
-				Activated = function()
-					limit(limit() + PAGE)
-				end,
-			}),
+			vide.values(shown, function(index: number)
+				return create("Frame")({
+					Size = UDim2.fromScale(1, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					Position = function()
+						local slot = slots()[index]
+
+						return UDim2.fromOffset(0, if slot then top(slot) else 0)
+					end,
+					vide.action(function(instance: Instance)
+						local holder = instance :: GuiObject
+
+						holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+							if vide.untrack(openIndex) == index then
+								openExtra(holder.AbsoluteSize.Y - ROW_HEIGHT)
+							end
+						end)
+					end),
+					ruleRow(editor, function()
+						return editor.Rules()[index] or EMPTY_RULE
+					end, index, openIndex),
+				})
+			end),
 		}),
 		strip({
 			button({
@@ -940,6 +993,14 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		@return TextButton -- one theme; click turns it on or off, the cross deletes a custom one
 	]]
 	local function themeRow(name: () -> string, index: number, query: () -> string): any
+		local applied = vide.source(false)
+
+		local function builtin(): boolean
+			local _, isBuiltin = Library.Find(current(), name())
+
+			return isBuiltin
+		end
+
 		local function on(): boolean
 			return store.Active() == name()
 		end
@@ -952,10 +1013,10 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 
 		--[[ @return string -- how many rules it has, and whether it is built in ]]
 		local function detail(): string
-			local theme, builtin = Library.Find(current(), name())
+			local theme = Library.Find(current(), name())
 			local count = if theme then #theme.Rules else 0
 
-			return `{count} rules · {if builtin then "Built in" else "Custom"}`
+			return `{count} rules · {if builtin() then "Built in" else "Custom"}`
 		end
 
 		return create("TextButton")({
@@ -1007,12 +1068,32 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 			rowButton("Delete", 4, CARD, function()
-				local _, builtin = Library.Find(current(), name())
-
-				return not builtin
+				return not builtin()
 			end, function()
 				deleteCustom(name())
 			end),
+			create("TextButton")({
+				Size = UDim2.fromOffset(64, 32),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = function()
+					return UDim2.new(1, if builtin() then -4 else -40, 0.5, 0)
+				end,
+				BackgroundColor3 = ACCENT,
+				Text = function()
+					return if applied() then "Applied" else "Apply"
+				end,
+				TextColor3 = TEXT,
+				TextSize = 13,
+				Font = Enum.Font.BuilderSansBold,
+				Activated = function()
+					pick(name())
+					tint.Apply()
+					applied(true)
+					task.delay(2, applied, false)
+				end,
+				corner(4),
+				sheen(190),
+			}),
 		})
 	end
 
@@ -1051,81 +1132,6 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				}),
 			}),
 		}
-	end
-
-	--[[ @return Frame -- the Apply card at the top of the Themes tab, with a soft shadow ]]
-	local function powerButton(): any
-		local applied = vide.source(false)
-
-		return create("Frame")({
-			Size = UDim2.new(1, 0, 0, 64),
-			BackgroundTransparency = 1,
-			LayoutOrder = nextOrder(),
-			create("ImageLabel")({
-				Size = UDim2.new(1, 16, 1, 16),
-				Position = UDim2.fromOffset(-8, -4),
-				BackgroundTransparency = 1,
-				Image = SHADOW,
-				ImageColor3 = ACCENT,
-				ImageTransparency = 0.55,
-				ScaleType = Enum.ScaleType.Slice,
-				SliceCenter = Rect.new(49, 49, 450, 450),
-				ZIndex = 0,
-			}),
-			create("TextButton")({
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = ACCENT,
-				Text = "",
-				Activated = function()
-					tint.Apply()
-					applied(true)
-					task.delay(2, applied, false)
-				end,
-				corner(8),
-				stroke(Color3.fromRGB(190, 160, 255)),
-				create("UIGradient")({
-					Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 165)),
-					Rotation = 20,
-				}),
-				create("Frame")({
-					Size = UDim2.fromOffset(40, 40),
-					Position = UDim2.fromOffset(12, 12),
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 0.88,
-					corner(20),
-					Icon("Refresh", {
-						Size = UDim2.fromOffset(24, 24),
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-						ImageColor3 = TEXT,
-					}),
-				}),
-				create("TextLabel")({
-					Size = UDim2.new(1, -76, 0, 20),
-					Position = UDim2.fromOffset(64, 12),
-					BackgroundTransparency = 1,
-					Text = function()
-						return if applied() then "Applied" else `Apply {store.Active()}`
-					end,
-					TextColor3 = TEXT,
-					TextSize = 16,
-					Font = Enum.Font.BuilderSansBold,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-				}),
-				create("TextLabel")({
-					Size = UDim2.new(1, -76, 0, 16),
-					Position = UDim2.fromOffset(64, 33),
-					BackgroundTransparency = 1,
-					Text = "Sets every folder and model in the place now. One undo step.",
-					TextColor3 = Color3.fromRGB(225, 215, 250),
-					TextSize = 13,
-					Font = Enum.Font.BuilderSans,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-				}),
-			}),
-		})
 	end
 
 	--[[
@@ -1211,7 +1217,6 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				list(0),
 
 				page("Themes", {
-					powerButton(),
 					section("Themes", themeList()),
 					section("Theme rules", {
 						label(function()
