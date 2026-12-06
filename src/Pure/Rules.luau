@@ -78,17 +78,19 @@ local parsed: { [string]: { { string } } } = {}
 local function entries(text: string): { { string } }
 	local cached = parsed[text]
 
-	if not cached then
-		cached = {}
-
-		for entry in string.gmatch(text, "[^,]+") do
-			table.insert(cached, Rules.Words(entry))
-		end
-
-		parsed[text] = cached
+	if cached then
+		return cached
 	end
 
-	return cached
+	local list: { { string } } = {}
+
+	for entry in string.gmatch(text, "[^,]+") do
+		table.insert(list, Rules.Words(entry))
+	end
+
+	parsed[text] = list
+
+	return list
 end
 
 --[[
