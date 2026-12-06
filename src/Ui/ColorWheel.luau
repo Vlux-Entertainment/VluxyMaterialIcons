@@ -10,6 +10,7 @@
 
 local AssetService = game:GetService("AssetService")
 
+local Style = require("./Style")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
@@ -188,7 +189,7 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 			InputEnded = bar.InputEnded,
 			MouseLeave = bar.MouseLeave,
 			bar[1],
-			create("UICorner")({ CornerRadius = UDim.new(0, 4) }),
+			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.S) }),
 			create("UIGradient")({
 				Color = function()
 					return ColorSequence.new(Color3.fromHSV(hue(), saturation(), 1), Color3.new(0, 0, 0))
@@ -209,8 +210,8 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 			Size = UDim2.fromOffset(40, 40),
 			Position = UDim2.fromOffset(SIZE + BAR + 20, 0),
 			BackgroundColor3 = color,
-			create("UICorner")({ CornerRadius = UDim.new(0, 8) }),
-			create("UIStroke")({ Color = Color3.fromRGB(44, 46, 52), Thickness = 1 }),
+			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.L) }),
+			create("UIStroke")({ Color = Style.Stroke, Thickness = 1 }),
 		}),
 	})
 end

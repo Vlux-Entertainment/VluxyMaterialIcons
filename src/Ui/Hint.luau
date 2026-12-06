@@ -18,7 +18,7 @@ local vide = require("../Packages/vide")
 local create = vide.create :: any
 
 local MAX_WIDTH = 240
-local TEXT_SIZE = 13
+local TEXT_SIZE = Style.Size.Body
 local FONT = Enum.Font.BuilderSans
 
 local shown = vide.source(nil :: { Text: string, At: Vector2 }?)
@@ -131,7 +131,7 @@ function Hint.Layer(): any
 			Visible = function()
 				return shown() ~= nil
 			end,
-			BackgroundColor3 = Color3.fromRGB(52, 54, 62),
+			BackgroundColor3 = Style.Tooltip,
 			Text = function()
 				local hint = shown()
 
@@ -142,8 +142,8 @@ function Hint.Layer(): any
 			Font = FONT,
 			TextWrapped = true,
 			ZIndex = 100,
-			create("UICorner")({ CornerRadius = UDim.new(0, 5) }),
-			create("UIStroke")({ Color = Color3.fromRGB(80, 83, 92) }),
+			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.M) }),
+			create("UIStroke")({ Color = Style.TooltipStroke }),
 		}),
 	})
 end

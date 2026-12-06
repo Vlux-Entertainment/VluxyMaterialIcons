@@ -15,7 +15,7 @@ local vide = require("../Packages/vide")
 
 local create = vide.create :: any
 
-local ROW = 30
+local ROW = Style.Height.Action
 
 local Controls = {}
 
@@ -277,7 +277,7 @@ function Controls.Dropdown(props: DropdownProps): any
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Style.Field,
 		Hint.On(props.Hint or ""),
-		corner(5),
+		corner(Style.Radius.S),
 		create("UIStroke")({
 			Color = function()
 				return if open() then Style.Accent else Style.Stroke
