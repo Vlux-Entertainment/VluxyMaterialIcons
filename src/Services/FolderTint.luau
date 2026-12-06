@@ -4,8 +4,8 @@
 	Applies the library's rules to the place, only when asked: one sweep over every folder and model,
 	as one undo step. Icons are saved in the place, so every collaborator sees them; nothing runs in
 	the background. A rule sets a folder's `IconTint` and, when it has an icon, the `ExplorerIconContent` of a
-	folder or model. Models have no tint, so only icon rules touch them. The old values are kept in
-	attributes, so losing the match (the Default theme) puts them back. Properties are only
+	folder or model. Models have no tint, so only icon rules touch them. The old values are kept in one
+	attribute, so losing the match (the Default theme) puts them back. Properties are only
 	written inside a pcall, so a Studio without them warns once instead of breaking the plugin.
 
 	@class FolderTint
@@ -30,9 +30,10 @@ export type FolderTint = {
 	Destroy: () -> (),
 }
 
-local PREV_TINT_ATTRIBUTE = "VluxyMaterialIcons_PrevTint"
-local PREV_ICON_ATTRIBUTE = "VluxyMaterialIcons_PrevIcon"
-local OWNED_ATTRIBUTE = "VluxyMaterialIcons_Owned"
+local PREV_ATTRIBUTE = "VluxyMaterialIcons_Prev"
+local OLD_OWNED = "VluxyMaterialIcons_Owned"
+local OLD_ICON = "VluxyMaterialIcons_PrevIcon"
+local OLD_TINT = "VluxyMaterialIcons_PrevTint"
 local PACKAGE_FOLDERS = { Packages = true, DevPackages = true, ServerPackages = true, _Index = true }
 local CLASSES = { "Folder", "Model" }
 local ROOTS = {
@@ -102,18 +103,21 @@ end
 --[[
 	@param instance Instance
 	@return Content -- the icon the instance had before the plugin owned it
+	@return Color3? -- its tint then, for folders
 ]]
-local function previousIcon(instance: Instance): Content
-	local uri = instance:GetAttribute(PREV_ICON_ATTRIBUTE)
+local function previous(instance: Instance): (Content, Color3?)
+	local saved = instance:GetAttribute(PREV_ATTRIBUTE)
+	local uri, hex = string.match(if type(saved) == "string" then saved else "", "^(.-)|(%x*)$")
 
-	return if type(uri) == "string" then Content.fromUri(uri) else Content.none
+	return if uri and uri ~= "" then Content.fromUri(uri) else Content.none,
+		if hex and #hex == 6 then Color3.fromHex(hex) else nil
 end
 
 --[[
 	@param instance Instance
 	@return boolean -- whether the old values could be read and saved
 
-	Saves the instance's icon and tint before the plugin first changes them.
+	Saves the instance's icon and tint before the plugin first changes them, as "icon|RRGGBB".
 ]]
 local function own(instance: Instance): boolean
 	local ok, icon = pcall(function()
@@ -124,21 +128,34 @@ local function own(instance: Instance): boolean
 		return false
 	end
 
-	instance:SetAttribute(PREV_ICON_ATTRIBUTE, icon.Uri)
+	local tinted, tint = pcall(function()
+		return (instance :: any).IconTint :: Color3
+	end)
+	local hex = if instance:IsA("Folder") and tinted then tint:ToHex() else ""
 
-	if instance:IsA("Folder") then
-		local tinted, tint = pcall(function()
-			return (instance :: any).IconTint
-		end)
-
-		if tinted then
-			instance:SetAttribute(PREV_TINT_ATTRIBUTE, tint)
-		end
-	end
-
-	instance:SetAttribute(OWNED_ATTRIBUTE, true)
+	instance:SetAttribute(PREV_ATTRIBUTE, `{icon.Uri or ""}|{hex}`)
 
 	return true
+end
+
+--[[
+	@param instance Instance
+
+	Turns the three attributes older builds wrote into the one this build writes.
+]]
+local function upgrade(instance: Instance)
+	if instance:GetAttribute(OLD_OWNED) ~= true then
+		return
+	end
+
+	local uri = instance:GetAttribute(OLD_ICON)
+	local tint = instance:GetAttribute(OLD_TINT)
+	local hex = if typeof(tint) == "Color3" then tint:ToHex() else ""
+
+	instance:SetAttribute(PREV_ATTRIBUTE, `{if type(uri) == "string" then uri else ""}|{hex}`)
+	instance:SetAttribute(OLD_OWNED, nil)
+	instance:SetAttribute(OLD_ICON, nil)
+	instance:SetAttribute(OLD_TINT, nil)
 end
 
 --[[
@@ -147,17 +164,15 @@ end
 	Puts back the values `own` saved and forgets them.
 ]]
 local function release(instance: Instance)
-	write(instance, "ExplorerIconContent", previousIcon(instance))
+	local icon, tint = previous(instance)
 
-	local tint = instance:GetAttribute(PREV_TINT_ATTRIBUTE)
+	write(instance, "ExplorerIconContent", icon)
 
-	if typeof(tint) == "Color3" then
+	if tint then
 		write(instance, "IconTint", tint)
 	end
 
-	instance:SetAttribute(OWNED_ATTRIBUTE, nil)
-	instance:SetAttribute(PREV_ICON_ATTRIBUTE, nil)
-	instance:SetAttribute(PREV_TINT_ATTRIBUTE, nil)
+	instance:SetAttribute(PREV_ATTRIBUTE, nil)
 end
 
 --[[
@@ -169,27 +184,26 @@ end
 	instance the plugin never changed and no rule matches is left alone.
 ]]
 local function apply(instance: Instance, rule: Rules.Rule?): boolean
+	upgrade(instance)
+
 	local isFolder = instance:IsA("Folder")
-	local owned = instance:GetAttribute(OWNED_ATTRIBUTE) == true
+	local owned = instance:GetAttribute(PREV_ATTRIBUTE) ~= nil
 
 	if rule and (isFolder or rule.Icon) then
 		if not owned and not own(instance) then
 			return false
 		end
 
-		local icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else previousIcon(instance)
+		local oldIcon, oldTint = previous(instance)
+		local icon = if rule.Icon then Content.fromUri(Rules.IconUri(rule.Icon)) else oldIcon
 		local ok = write(instance, "ExplorerIconContent", icon)
 
 		if isFolder and rule.Hex then
 			local r, g, b = Hex.ToRgb(rule.Hex)
 
 			ok = write(instance, "IconTint", Color3.fromRGB(r, g, b)) and ok
-		elseif isFolder then
-			local tint = instance:GetAttribute(PREV_TINT_ATTRIBUTE)
-
-			if typeof(tint) == "Color3" then
-				ok = write(instance, "IconTint", tint) and ok
-			end
+		elseif isFolder and oldTint then
+			ok = write(instance, "IconTint", oldTint) and ok
 		end
 
 		return ok
