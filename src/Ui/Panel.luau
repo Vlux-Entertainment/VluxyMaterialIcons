@@ -158,6 +158,7 @@ local function field(text: () -> string, width: number, commit: (string) -> ()):
 		TextSize = 13,
 		Font = Enum.Font.BuilderSans,
 		ClearTextOnFocus = false,
+		ClipsDescendants = true,
 		LayoutOrder = nextOrder(),
 		corner(5),
 		vide.action(function(box: Instance)
@@ -338,6 +339,26 @@ local function searchBox(query: any): any
 	})
 end
 
+--[[
+	@param text string -- a rule's text, names split by commas
+	@return string -- the first three names and how many more, so a long list fits one line
+]]
+local function summary(text: string): string
+	local names = {}
+
+	for name in string.gmatch(text, "[^,]+") do
+		table.insert(names, (string.gsub(name, "^%s*(.-)%s*$", "%1")))
+	end
+
+	if #names == 0 then
+		return "(empty)"
+	end
+
+	local shown = table.concat(names, ", ", 1, math.min(#names, 3))
+
+	return if #names > 3 then `{shown} +{#names - 3}` else shown
+end
+
 --[=[
 	@interface RuleEditor
 	@within Panel
@@ -422,7 +443,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				Position = UDim2.fromOffset(44, 2),
 				BackgroundTransparency = 1,
 				Text = function()
-					return if rule().Text == "" then "(empty)" else rule().Text
+					return summary(rule().Text)
 				end,
 				TextColor3 = TEXT,
 				TextSize = 14,
@@ -514,17 +535,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						change({ CaseSensitive = if rule().CaseSensitive then false else true })
 					end,
 				}),
-			}),
-			strip({
-				field(
-					function()
-						return rule().Text
-					end,
-					150,
-					function(text)
-						change({ Text = text })
-					end
-				),
 				button({
 					Text = "▲",
 					Width = 24,
@@ -541,6 +551,34 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						shift(1)
 					end,
 				}),
+			}),
+			create("TextBox")({
+				Size = UDim2.new(1, 0, 0, 24),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = FIELD,
+				Text = function()
+					return rule().Text
+				end,
+				PlaceholderText = "names, split by commas",
+				PlaceholderColor3 = MUTED,
+				TextColor3 = TEXT,
+				TextSize = 13,
+				Font = Enum.Font.BuilderSans,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ClearTextOnFocus = false,
+				LayoutOrder = nextOrder(),
+				corner(4),
+				stroke(),
+				padding(6, 5),
+				vide.action(function(box: Instance)
+					local input = box :: TextBox
+
+					input.FocusLost:Connect(function()
+						change({ Text = input.Text })
+						input.Text = rule().Text
+					end)
+				end),
 			}),
 			strip({
 				create("TextLabel")({
