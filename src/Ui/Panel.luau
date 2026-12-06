@@ -20,13 +20,14 @@ local vide = require("../Packages/vide")
 
 local create = vide.create :: any
 
-local BACKGROUND = Color3.fromRGB(28, 24, 38)
-local CARD = Color3.fromRGB(42, 35, 58)
-local HEADER = Color3.fromRGB(54, 44, 76)
-local FIELD = Color3.fromRGB(22, 18, 31)
-local TEXT = Color3.fromRGB(235, 236, 240)
-local MUTED = Color3.fromRGB(160, 150, 185)
-local ACCENT = Color3.fromRGB(150, 90, 255)
+local BACKGROUND = Color3.fromRGB(21, 22, 25)
+local CARD = Color3.fromRGB(28, 30, 34)
+local HEADER = Color3.fromRGB(36, 38, 44)
+local FIELD = Color3.fromRGB(17, 18, 21)
+local STROKE = Color3.fromRGB(44, 46, 52)
+local TEXT = Color3.fromRGB(236, 237, 240)
+local MUTED = Color3.fromRGB(139, 142, 150)
+local ACCENT = Color3.fromRGB(160, 120, 240)
 
 local order = 0
 
@@ -45,6 +46,18 @@ end
 ]]
 local function corner(radius: number): any
 	return create("UICorner")({ CornerRadius = UDim.new(0, radius) })
+end
+
+--[[
+	@param color any -- Color3 or a source of one; STROKE when nil
+	@return UIStroke -- a 1 px border
+]]
+local function stroke(color: any?): any
+	return create("UIStroke")({
+		Color = color or STROKE,
+		Thickness = 1,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
 end
 
 --[[
@@ -77,9 +90,10 @@ end
 --[[
 	@param text string | () -> string
 	@param color Color3?
+	@param visible (() -> boolean)?
 	@return TextLabel
 ]]
-local function label(text: any, color: Color3?): any
+local function label(text: any, color: Color3?, visible: (() -> boolean)?): any
 	return create("TextLabel")({
 		Size = UDim2.new(1, 0, 0, 18),
 		BackgroundTransparency = 1,
@@ -88,6 +102,7 @@ local function label(text: any, color: Color3?): any
 		TextSize = 14,
 		Font = Enum.Font.BuilderSansMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = visible or true,
 		LayoutOrder = nextOrder(),
 	})
 end
@@ -228,17 +243,17 @@ local function section(title: string, children: { any }): any
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = CARD,
 		LayoutOrder = nextOrder(),
-		corner(4),
+		corner(6),
+		stroke(),
 		list(0),
 		create("TextButton")({
-			Size = UDim2.new(1, 0, 0, 30),
-			BackgroundColor3 = HEADER,
+			Size = UDim2.new(1, 0, 0, 32),
+			BackgroundTransparency = 1,
 			Text = "",
 			LayoutOrder = 1,
 			Activated = function()
 				open(not open())
 			end,
-			corner(4),
 			padding(10, 0),
 			create("TextLabel")({
 				Size = UDim2.fromScale(1, 1),
@@ -290,6 +305,7 @@ local function searchBox(query: any): any
 		ClearTextOnFocus = false,
 		LayoutOrder = nextOrder(),
 		corner(4),
+		stroke(),
 		padding(6, 0),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
@@ -368,6 +384,9 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			return found(rule().Text, query())
 		end,
 		corner(4),
+		stroke(function()
+			return if open() then ACCENT else STROKE
+		end),
 		list(4),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, 40),
@@ -527,13 +546,17 @@ local function ruleList(editor: RuleEditor): { any }
 
 	return {
 		searchBox(query),
+		label("No rules yet", MUTED, function()
+			return #editor.Rules() == 0
+		end),
 		create("Frame")({
 			Size = UDim2.fromScale(1, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = FIELD,
+			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
-			corner(4),
-			padding(4, 4),
+			Visible = function()
+				return #editor.Rules() > 0
+			end,
 			list(4),
 			vide.indexes(editor.Rules, function(rule: () -> Rules.Rule, index: number)
 				return ruleRow(editor, rule, index, query)
@@ -671,7 +694,7 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 		return create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = function()
-				return if on() then ACCENT else BACKGROUND
+				return if on() then HEADER else BACKGROUND
 			end,
 			Text = "",
 			LayoutOrder = index,
@@ -682,6 +705,9 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 				pick(name())
 			end,
 			corner(4),
+			stroke(function()
+				return if on() then ACCENT else STROKE
+			end),
 			preview(function()
 				local rule = first()
 				local r, g, b = Hex.ToRgb(if rule then rule.Hex else "A090B9")
@@ -722,10 +748,8 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			create("Frame")({
 				Size = UDim2.fromScale(1, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundColor3 = FIELD,
+				BackgroundTransparency = 1,
 				LayoutOrder = nextOrder(),
-				corner(4),
-				padding(4, 4),
 				list(4),
 				vide.indexes(names, function(name: () -> string, index: number)
 					return themeRow(name, index, query)
@@ -764,7 +788,8 @@ local function Panel(store: Store.Store, tint: FolderTint.FolderTint, widget: Do
 			Activated = function()
 				tint.Enabled(not tint.Enabled())
 			end,
-			corner(4),
+			corner(6),
+			stroke(),
 			create("TextLabel")({
 				Size = UDim2.new(1, 0, 0, 30),
 				Position = UDim2.fromOffset(0, 6),
