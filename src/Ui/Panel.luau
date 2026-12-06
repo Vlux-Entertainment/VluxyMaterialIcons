@@ -38,6 +38,7 @@ local ROW_HEIGHT = 40
 local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
+local TABS = { "Themes", "Settings" }
 local EMPTY_RULE = { Text = "", Mode = "Words" }
 
 local order = 0
@@ -1192,11 +1193,11 @@ local function Panel(
 	local function tabBar(): any
 		local buttons: { any } = { list(0, true) }
 
-		for index, name in { "Themes", "Rules", "Settings" } do
+		for index, name in TABS do
 			table.insert(
 				buttons,
 				create("TextButton")({
-					Size = UDim2.fromScale(1 / 3, 1),
+					Size = UDim2.fromScale(1 / #TABS, 1),
 					BackgroundColor3 = function()
 						return if tab() == name then BACKGROUND else FIELD
 					end,
@@ -1264,11 +1265,8 @@ local function Panel(
 						end, MUTED),
 						table.unpack(ruleList(themeEditor)),
 					}),
-				}),
-
-				page("Rules", {
-					section("My rules", {
-						label("Checked before the theme, top first", MUTED),
+					section("Your rules", {
+						label("Checked before every theme, top first. Saved in your plugin, not the place.", MUTED),
 						table.unpack(ruleList(mineEditor)),
 					}),
 				}),
