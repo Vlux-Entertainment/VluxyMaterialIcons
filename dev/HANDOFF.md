@@ -16,6 +16,17 @@ Built:
   marked `VluxyMaterialIcons_Owned`.
 - `src/Ui/Panel.luau`: purple vide panel; each rule row has an "Icon id" field.
 
+## Studio / Rojo-Hub
+
+Project `vluxymaterialicons`, port 35775, place "TLS Building Tests - Dev" (88678433007729), the
+same place VluxyBuildingTools uses and the only one that may be opened. On 2026-12-06 the place
+was moved to this project with `request_place`; move it back for VluxyBuildingTools work.
+
+## Assets
+
+`assets/icon.png`: plugin icon (purple Material-style folder with a sparkle, 1024x1024,
+transparent), generated with Codex. Not uploaded to Roblox yet, so toolbar buttons have no icon.
+
 ## Facts
 
 - `ExplorerIconContent` (release 747) is a plain `Content`: one icon per image, no sprite sheets.
