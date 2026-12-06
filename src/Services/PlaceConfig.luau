@@ -25,13 +25,14 @@ local ATTRIBUTE = "VluxyMaterialIcons_Presets"
 	@within PlaceConfig
 	.Save ({ Themes.Theme }) -> () -- replaces the place's shared themes, as one undo step
 	.Remove () -> () -- stops sharing every theme, as one undo step
-	.SetApplied (name: string) -> () -- records which theme the place was styled with
+	.SetApplied (name: string, owner: number) -> () -- records the theme the place was styled with;
+		owner is the sharer's id for a custom theme, 0 for a built-in one
 	.Destroy () -> ()
 ]=]
 export type PlaceConfig = {
 	Save: ({ Themes.Theme }) -> (),
 	Remove: () -> (),
-	SetApplied: (string) -> (),
+	SetApplied: (string, number) -> (),
 	Destroy: () -> (),
 }
 
@@ -93,21 +94,33 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 
 		store.Place(themes)
 
-		if type(data.Applied) == "string" and data.Applied ~= "" then
-			local name = data.Applied
-			local mine = false
+		if data.Applied == "" then
+			store.Applied("")
+		elseif type(data.Applied) == "string" then
+			local name: string? = data.Applied
+			local owner = data.AppliedOwner
 
-			for _, theme in vide.untrack(store.Custom) do
-				mine = mine or theme.Name == name
+			if not Themes.FindBuiltin(data.Applied) then
+				local mine = false
+
+				for _, theme in vide.untrack(store.Custom) do
+					mine = mine or theme.Name == data.Applied
+				end
+
+				if not (mine and owner == store.Me) then
+					local shared = false
+
+					for _, theme in themes do
+						shared = shared or (theme.Name == data.Applied .. " (place)" and theme.Owner == owner)
+					end
+
+					name = if shared then data.Applied .. " (place)" else nil -- gone: name nothing
+				end
 			end
 
-			if not mine and not Themes.FindBuiltin(name) then
-				name ..= " (place)"
-			end
+			store.Applied(name or "")
 
-			store.Applied(name)
-
-			if first then
+			if first and name then
 				store.Active(name)
 			end
 		end
@@ -167,8 +180,8 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 		Remove = function()
 			write("VluxyMaterialIcons: stop sharing", { Themes = {} })
 		end,
-		SetApplied = function(name)
-			write("VluxyMaterialIcons: record applied theme", { Applied = name })
+		SetApplied = function(name, owner)
+			write("VluxyMaterialIcons: record applied theme", { Applied = name, AppliedOwner = owner })
 		end,
 		Destroy = function()
 			if watched then

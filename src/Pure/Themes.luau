@@ -14,8 +14,9 @@ local Rules = require("./Rules")
 	@within Themes
 	.Name string
 	.Rules { Rules.Rule }
+	.Owner number? -- for a theme shared in a place: the Roblox user id of whoever shared it
 ]=]
-export type Theme = { Name: string, Rules: { Rules.Rule } }
+export type Theme = { Name: string, Rules: { Rules.Rule }, Owner: number? }
 
 --[[
 	@param text string -- comma-separated names, matched as whole words

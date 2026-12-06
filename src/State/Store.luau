@@ -19,6 +19,7 @@ local vide = require("../Packages/vide")
 	.Custom vide.Source<{ Themes.Theme }>
 	.Packages vide.Source<boolean> -- whether to style inside package folders too
 	.Place vide.Source<{ Themes.Theme }> -- themes shared in the open place; never saved here
+	.Me number -- the user's Roblox id, 0 when Studio will not say
 	.Plugin Plugin
 ]=]
 export type Store = {
@@ -27,6 +28,7 @@ export type Store = {
 	Custom: vide.Source<{ Themes.Theme }>,
 	Packages: vide.Source<boolean>,
 	Place: vide.Source<{ Themes.Theme }>,
+	Me: number,
 	Plugin: Plugin,
 }
 
@@ -47,6 +49,17 @@ local function read(plugin: Plugin, key: string): any
 	end)
 
 	return if ok then value else nil
+end
+
+--[[
+	@return number -- the user's Roblox id, or 0 when Studio will not say
+]]
+local function me(): number
+	local ok, id = pcall(function()
+		return game:GetService("StudioService"):GetUserId()
+	end)
+
+	return if ok and type(id) == "number" then id else 0
 end
 
 --[[
@@ -71,6 +84,7 @@ function Store.new(plugin: Plugin): Store
 		Custom = vide.source(library.Custom),
 		Packages = vide.source(read(plugin, PACKAGES_KEY) == true),
 		Place = vide.source({}),
+		Me = me(),
 		Plugin = plugin,
 	}
 end
@@ -81,7 +95,7 @@ end
 ]=]
 function Store.Snapshot(store: Store): Library.Library
 	return vide.untrack(function()
-		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place() }
+		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
 	end)
 end
 

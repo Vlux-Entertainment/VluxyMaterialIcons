@@ -20,8 +20,9 @@ local Themes = require("./Themes")
 	.Active string -- the picked theme
 	.Custom { Themes.Theme }
 	.Place { Themes.Theme }? -- read-only presets saved in the open place, names ending " (place)"
+	.Me number? -- the user's Roblox id, to tell their own shared themes from a teammate's
 ]=]
-export type Library = { Active: string, Custom: { Themes.Theme }, Place: { Themes.Theme }? }
+export type Library = { Active: string, Custom: { Themes.Theme }, Place: { Themes.Theme }?, Me: number? }
 
 local PLACE_SUFFIX = " (place)"
 
@@ -195,7 +196,11 @@ function Library.LoadPlace(raw: any): { Themes.Theme }
 
 				if not seen[name] then
 					seen[name] = true
-					table.insert(themes, { Name = name, Rules = loadRules(entry.Rules) })
+					table.insert(themes, {
+						Name = name,
+						Rules = loadRules(entry.Rules),
+						Owner = if type(entry.Owner) == "number" then entry.Owner else nil,
+					})
 				end
 			end
 		end
@@ -228,8 +233,11 @@ function Library.Names(library: Library): { string }
 	end
 
 	for _, theme in library.Place or {} :: { Themes.Theme } do
-		if not mine[theme.Name] then
-			table.insert(names, theme.Name) -- a theme you shared yourself is listed once, as yours
+		-- a theme you shared yourself is listed once, as yours; a teammate's of the same name stays
+		local yours = mine[theme.Name] and theme.Owner ~= nil and theme.Owner == library.Me
+
+		if not yours then
+			table.insert(names, theme.Name)
 		end
 	end
 

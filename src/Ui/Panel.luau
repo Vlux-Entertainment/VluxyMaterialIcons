@@ -1091,7 +1091,7 @@ local function Panel(
 
 	--[[ @return Library.Library -- the current values, read reactively ]]
 	local function current(): Library.Library
-		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place() }
+		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
 	end
 
 	--[[ @return string -- a theme's name as shown: "None" for Default, place themes without " (place)" ]]
@@ -1148,7 +1148,9 @@ local function Panel(
 		local out = {}
 
 		for _, theme in store.Place() do
-			out[(string.gsub(theme.Name, " %(place%)$", ""))] = true
+			if theme.Owner == store.Me then -- a teammate's theme of the same name is not yours
+				out[(string.gsub(theme.Name, " %(place%)$", ""))] = true
+			end
 		end
 
 		return out
@@ -1165,15 +1167,15 @@ local function Panel(
 		for _, theme in store.Place() do
 			local original = string.gsub(theme.Name, " %(place%)$", "")
 
-			if original ~= name then
-				table.insert(themes, { Name = original, Rules = theme.Rules })
+			if original ~= name or theme.Owner ~= store.Me then -- only your own entry is replaced
+				table.insert(themes, { Name = original, Rules = theme.Rules, Owner = theme.Owner })
 			end
 		end
 
 		if include then
 			for _, theme in store.Custom() do
 				if theme.Name == name then
-					table.insert(themes, theme)
+					table.insert(themes, { Name = theme.Name, Rules = theme.Rules, Owner = store.Me })
 				end
 			end
 		end
@@ -1209,7 +1211,7 @@ local function Panel(
 
 		if store.Applied() == name then
 			store.Applied("") -- the theme is gone, so nothing names it as applied any more
-			place.SetApplied("")
+			place.SetApplied("", 0)
 		end
 
 		store.Custom(kept)
@@ -1234,7 +1236,12 @@ local function Panel(
 		store.Applied(name)
 		changed(false)
 		Store.Save(store)
-		place.SetApplied((string.gsub(name, " %(place%)$", "")))
+		local picked = Library.Find(current(), name)
+
+		place.SetApplied(
+			(string.gsub(name, " %(place%)$", "")),
+			if picked and picked.Owner then picked.Owner elseif readOnly then 0 else store.Me
+		)
 		say("Applying...")
 		tint.Apply(function(styled)
 			say(`Styled {styled} item{if styled == 1 then "" else "s"}`)
@@ -1275,7 +1282,7 @@ local function Panel(
 
 		if store.Applied() == old then
 			store.Applied(new)
-			place.SetApplied(new)
+			place.SetApplied(new, store.Me)
 		end
 
 		Store.Save(store)

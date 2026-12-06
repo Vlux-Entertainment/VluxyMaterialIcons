@@ -128,12 +128,25 @@ return {
 
 	["a theme you shared yourself is listed once"] = function(expect)
 		local library = Library.Load({ Custom = { { Name = "Ours", Rules = {} } } })
-		library.Place =
-			Library.LoadPlace({ Themes = { { Name = "Ours", Rules = {} }, { Name = "Theirs", Rules = {} } } })
+		library.Me = 1
+		library.Place = Library.LoadPlace({
+			Themes = { { Name = "Ours", Rules = {}, Owner = 1 }, { Name = "Theirs", Rules = {}, Owner = 2 } },
+		})
 
 		local names = table.concat(Library.Names(library), ",")
 
 		expect.equal(string.find(names, "Ours (place)", 1, true), nil)
 		expect.equal(string.find(names, "Theirs (place)", 1, true) ~= nil, true)
+	end,
+
+	["a teammate's theme with your theme's name is still listed"] = function(expect)
+		local library = Library.Load({ Custom = { { Name = "My theme", Rules = {} } } })
+		library.Me = 1
+		library.Place = Library.LoadPlace({ Themes = { { Name = "My theme", Rules = {}, Owner = 2 } } })
+
+		local names = table.concat(Library.Names(library), ",")
+
+		expect.equal(string.find(names, "My theme (place)", 1, true) ~= nil, true)
+		expect.equal(Library.Kind(library, "My theme (place)"), "Place")
 	end,
 }
