@@ -240,15 +240,6 @@ function Kit.Strip(children: { any }): any
 end
 
 --[=[
-	@param text string
-	@param query string
-	@return boolean -- whether `text` holds `query`, ignoring case; an empty query matches all
-]=]
-function Kit.Found(text: string, query: string): boolean
-	return query == "" or string.find(string.lower(text), string.lower(query), 1, true) ~= nil
-end
-
---[=[
 	@param icon string -- an Icons name
 	@param x number | () -> number -- distance from the right edge
 	@param visible any -- boolean or a source of one
@@ -369,55 +360,6 @@ function Kit.SearchBox(query: any, placeholder: string?): any
 			end)
 		end),
 	})
-end
-
---[=[
-	@param text string -- names split by commas
-	@return { string } -- the names, trimmed, without empty ones
-]=]
-function Kit.Split(text: string): { string }
-	local names = {}
-
-	for name in string.gmatch(text, "[^,]+") do
-		local trimmed = string.gsub(name, "^%s*(.-)%s*$", "%1")
-
-		if trimmed ~= "" then
-			table.insert(names, trimmed)
-		end
-	end
-
-	return names
-end
-
---[=[
-	@param text string
-	@return string -- `text` safe to show in a RichText label
-]=]
-function Kit.Escape(text: string): string
-	return (string.gsub(text, "[&<>]", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }))
-end
-
---[=[
-	@param text string -- a rule's text, names split by commas
-	@param rich boolean? -- RichText, with the "+N" part in Style.TextDim
-	@return string -- the first three names and how many more, so a long list fits one line
-]=]
-function Kit.Summary(text: string, rich: boolean?): string
-	local names = Kit.Split(text)
-
-	if #names == 0 then
-		return "New rule"
-	end
-
-	local shown = table.concat(names, ", ", 1, math.min(#names, 3))
-
-	if #names <= 3 then
-		return if rich then Kit.Escape(shown) else shown
-	end
-
-	return if rich
-		then `{Kit.Escape(shown)} <font color="#{Style.TextDim:ToHex()}">+{#names - 3}</font>`
-		else `{shown} +{#names - 3}`
 end
 
 --[=[

@@ -69,7 +69,8 @@ function Rules.Words(name: string): { string }
 	return words
 end
 
-local parsed: { [string]: { { string } } } = {}
+-- weak values, so texts no compiled list still uses can be collected
+local parsed: { [string]: { { string } } } = setmetatable({}, { __mode = "v" }) :: any
 
 --[[
 	@param text string -- a rule's comma-separated names
@@ -125,16 +126,14 @@ local function wordsMatch(words: { string }, text: string, exact: boolean): bool
 end
 
 --[[
-	@param rule Rule
+	@param rule Rule -- a rule of any mode but Words
+	@param text string -- the rule's text, lower case unless the rule is case sensitive
 	@param name string
+	@param lower string -- the name in lower case
 	@return boolean -- whether the rule matches the name
 ]]
-local function matches(rule: Rule, name: string): boolean
-	local text, subject = rule.Text, name
-
-	if not rule.CaseSensitive then
-		text, subject = string.lower(text), string.lower(name)
-	end
+local function matches(rule: Rule, text: string, name: string, lower: string): boolean
+	local subject = if rule.CaseSensitive then name else lower
 
 	if text == "" then
 		return false
@@ -149,14 +148,15 @@ local function matches(rule: Rule, name: string): boolean
 	return string.find(subject, text, 1, true) ~= nil
 end
 
-type Compiled = { Words: { [string]: boolean }, AllWords: boolean }
+type Compiled = { Index: { [string]: { number } }, Others: { number }, Texts: { [number]: string } }
 
 -- shortcut: keyed by table identity, so a rules list changed in place keeps its old compile; lists are replaced, never mutated
 local compiled: { [{ Rule }]: Compiled } = setmetatable({}, { __mode = "k" }) :: any
 
 --[[
 	@param rules { Rule }
-	@return Compiled -- every word in the list's Words rules, and whether every rule is a Words rule
+	@return Compiled -- Words rules by the first word of each name, the other rules' positions, and
+		their texts in the case they compare in
 ]]
 local function compile(rules: { Rule }): Compiled
 	local cached = compiled[rules]
@@ -165,17 +165,26 @@ local function compile(rules: { Rule }): Compiled
 		return cached
 	end
 
-	local out: Compiled = { Words = {}, AllWords = true }
+	local out: Compiled = { Index = {}, Others = {}, Texts = {} }
 
-	for _, rule in rules do
+	for index, rule in rules do
 		if rule.Mode == "Words" then
 			for _, wanted in entries(rule.Text) do
-				for _, word in wanted do
-					out.Words[word] = true
+				local first = wanted[1]
+
+				if first then
+					local list = out.Index[first] or {}
+
+					if list[#list] ~= index then
+						table.insert(list, index)
+					end
+
+					out.Index[first] = list
 				end
 			end
 		else
-			out.AllWords = false
+			table.insert(out.Others, index)
+			out.Texts[index] = if rule.CaseSensitive then rule.Text else string.lower(rule.Text)
 		end
 	end
 
@@ -193,30 +202,46 @@ end
 function Rules.Match(name: string, rules: { Rule }, nameWords: { string }?): Rule?
 	local words = nameWords or Rules.Words(name)
 	local list = compile(rules)
+	local seen: { [number]: boolean } = {}
+	-- only rules that could match: Words rules sharing a word with the name, and every other rule
+	local candidates = table.clone(list.Others)
 
-	if list.AllWords then
-		local any = false
-
-		for _, word in words do
-			any = any or list.Words[word] == true
-		end
-
-		if not any then
-			return nil
+	for _, word in words do
+		for _, index in list.Index[word] or {} :: { number } do
+			if not seen[index] then
+				seen[index] = true
+				table.insert(candidates, index)
+			end
 		end
 	end
 
-	for _, rule in rules do
+	if #candidates == 0 then
+		return nil
+	end
+
+	table.sort(candidates)
+
+	local lower = string.lower(name)
+
+	for _, index in candidates do
+		local rule = rules[index]
+
 		if
-			(rule.Mode == "Strict" and matches(rule, name))
+			(rule.Mode == "Strict" and matches(rule, list.Texts[index], name, lower))
 			or (rule.Mode == "Words" and wordsMatch(words, rule.Text, true))
 		then
 			return rule
 		end
 	end
 
-	for _, rule in rules do
-		if if rule.Mode == "Words" then wordsMatch(words, rule.Text, false) else matches(rule, name) then
+	for _, index in candidates do
+		local rule = rules[index]
+
+		if
+			if rule.Mode == "Words"
+				then wordsMatch(words, rule.Text, false)
+				else matches(rule, list.Texts[index], name, lower)
+		then
 			return rule
 		end
 	end

@@ -17,6 +17,7 @@ local Library = require("../Pure/Library")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
 local Style = require("./Style")
+local Text = require("../Pure/Text")
 local ThemeActions = require("../Services/ThemeActions")
 local vide = require("../Packages/vide")
 
@@ -49,7 +50,7 @@ local list = Kit.List
 local rowButton = Kit.RowButton
 local preview = Kit.Preview
 local packedX = Kit.PackedX
-local found = Kit.Found
+local found = Text.Found
 local searchBox = Kit.SearchBox
 local nextOrder = Kit.NextOrder
 local displayName = Library.DisplayName

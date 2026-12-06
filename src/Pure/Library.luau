@@ -1,8 +1,7 @@
 --!strict
 
 --[=[
-	What the user keeps between sessions: which theme is on, the custom themes they made, and their
-	own rules that sit above any theme. `Load` takes whatever was saved and returns something safe to
+	What the user keeps between sessions: which theme is on and the custom themes they made. `Load` takes whatever was saved and returns something safe to
 	use, because a saved value can be old, hand-edited or missing. No Roblox API is used here, so it
 	is tested under Lune.
 
@@ -127,7 +126,8 @@ function Library.Load(raw: any): Library
 	if type(saved.Active) == "string" and Library.Find(library, saved.Active) then
 		library.Active = saved.Active
 	elseif saved.Active == nil then
-		library.Active = Themes.Builtin[1].Name -- a fresh install starts on MaterialIcons
+		-- a fresh install starts on MaterialIcons
+		library.Active = Themes.Builtin[1].Name
 	else
 		library.Active = "Default"
 	end
@@ -217,16 +217,43 @@ function Library.StripPlace(name: string): string
 	return if string.sub(name, -#PLACE_SUFFIX) == PLACE_SUFFIX then string.sub(name, 1, -#PLACE_SUFFIX - 1) else name
 end
 
+--[[
+	An entry with no Owner was shared by an older build; it counts as yours when you have a custom
+	theme of that name, and your next write to it claims it.
+
+	@param custom { Themes.Theme } -- the user's custom themes
+	@param me number? -- the user's Roblox id
+	@param theme Themes.Theme -- a place theme, its name ending " (place)"
+	@return boolean -- whether the user shared it
+]]
+local function owns(custom: { Themes.Theme }, me: number?, theme: Themes.Theme): boolean
+	if theme.Owner ~= nil then
+		return theme.Owner == me
+	end
+
+	local name = Library.StripPlace(theme.Name)
+
+	for _, mine in custom do
+		if mine.Name == name then
+			return true
+		end
+	end
+
+	return false
+end
+
 --[=[
 	@param place { Themes.Theme } -- the themes shared in the place
 	@param me number -- the user's Roblox id
+	@param custom { Themes.Theme } -- the user's custom themes, to claim entries with no Owner
 	@return { [string]: boolean } -- the names, without " (place)", of the themes the user shares
 ]=]
-function Library.SharedNames(place: { Themes.Theme }, me: number): { [string]: boolean }
+function Library.SharedNames(place: { Themes.Theme }, me: number, custom: { Themes.Theme }): { [string]: boolean }
 	local out = {}
 
 	for _, theme in place do
-		if theme.Owner == me then -- a teammate's theme of the same name is not yours
+		-- a teammate's theme of the same name is not yours
+		if owns(custom, me, theme) then
 			out[Library.StripPlace(theme.Name)] = true
 		end
 	end
@@ -241,7 +268,7 @@ end
 ]=]
 function Library.PlaceTaken(library: Library, name: string): boolean
 	for _, theme in library.Place or {} :: { Themes.Theme } do
-		if theme.Name == name .. PLACE_SUFFIX and theme.Owner ~= library.Me then
+		if theme.Name == name .. PLACE_SUFFIX and not owns(library.Custom, library.Me, theme) then
 			return true
 		end
 	end
@@ -274,14 +301,15 @@ function Library.Names(library: Library): { string }
 
 	for _, theme in library.Place or {} :: { Themes.Theme } do
 		-- a theme you shared yourself is listed once, as yours; a teammate's of the same name stays
-		local yours = mine[theme.Name] and theme.Owner ~= nil and theme.Owner == library.Me
+		local yours = mine[theme.Name] and owns(library.Custom, library.Me, theme)
 
 		if not yours then
 			table.insert(names, theme.Name)
 		end
 	end
 
-	table.insert(names, "Default") -- "None" sits at the end, apart from the themes
+	-- "None" sits at the end, apart from the themes
+	table.insert(names, "Default")
 
 	return names
 end
@@ -358,16 +386,84 @@ function Library.FreeName(library: Library, name: string): string?
 end
 
 --[=[
-	The user's own rules always win; the active theme is only asked when none of them matches.
-
 	@param library Library
 	@param name string
-	@return Rules.Rule? -- the rule that decides this name's look, or nil to leave it alone
+	@return Rules.Rule? -- the active theme's rule that decides this name's look, or nil to leave it alone
 ]=]
 function Library.Match(library: Library, name: string): Rules.Rule?
 	local theme = Library.Find(library, library.Active)
 
 	return if theme then Rules.Match(name, theme.Rules) else nil
+end
+
+--[=[
+	Keeps another window's saved themes: the saved list's themes stay unless this session has them
+	or deleted or renamed them away.
+
+	@param saved { Themes.Theme } -- the custom themes saved now, perhaps by another Studio window
+	@param mine { Themes.Theme } -- this session's custom themes, in order
+	@param removed { [string]: boolean } -- names this session deleted or renamed away
+	@return { Themes.Theme } -- `mine`, then the saved themes it should keep
+]=]
+function Library.MergeCustom(
+	saved: { Themes.Theme },
+	mine: { Themes.Theme },
+	removed: { [string]: boolean }
+): { Themes.Theme }
+	local merged = table.clone(mine)
+	local have: { [string]: boolean } = {}
+
+	for _, theme in mine do
+		have[theme.Name] = true
+	end
+
+	for _, theme in saved do
+		if not have[theme.Name] and not removed[theme.Name] then
+			have[theme.Name] = true
+			table.insert(merged, theme)
+		end
+	end
+
+	return merged
+end
+
+--[=[
+	Works out the applied theme a place config names, as the panel should show it.
+
+	@param data { [string]: any } -- the decoded place config
+	@param custom { Themes.Theme } -- the user's custom themes
+	@param place { Themes.Theme } -- the themes shared in the place, from `LoadPlace(data)`
+	@param me number -- the user's Roblox id
+	@return string? -- nil when the config names none; "" when its theme is gone; else the theme's
+		name, with " (place)" when it is a teammate's shared theme
+]=]
+function Library.ResolveApplied(
+	data: { [string]: any },
+	custom: { Themes.Theme },
+	place: { Themes.Theme },
+	me: number
+): string?
+	local applied = data.Applied
+
+	if type(applied) ~= "string" or applied == "" or Themes.FindBuiltin(applied) then
+		return if type(applied) == "string" then applied else nil
+	end
+
+	local owner = data.AppliedOwner
+
+	for _, theme in custom do
+		if theme.Name == applied and owner == me then
+			return applied
+		end
+	end
+
+	for _, theme in place do
+		if theme.Name == applied .. PLACE_SUFFIX and theme.Owner == owner then
+			return theme.Name
+		end
+	end
+
+	return ""
 end
 
 return Library

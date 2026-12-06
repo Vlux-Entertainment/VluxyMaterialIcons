@@ -15,7 +15,6 @@ local ServerStorage = game:GetService("ServerStorage")
 local Library = require("../Pure/Library")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
-local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local CONFIG_NAME = "VluxyMaterialIconsConfig"
@@ -30,8 +29,10 @@ local ATTRIBUTE = "VluxyMaterialIcons_Presets"
 	.SetApplied (name: string, owner: number) -> boolean -- records the theme the place was styled with;
 		owner is the sharer's id for a custom theme, 0 for a built-in one
 
-	Each reads the config at write time and leaves every other owner's entries alone. Each returns false
-	when the config is unreadable or from a newer build, and is left as it is.
+	Each reads the config at write time and leaves every other owner's entries alone. An entry with no
+	Owner, from an older build, is taken as the caller's and claimed, so pass only names of the user's
+	custom themes. Each returns false when the config is unreadable or from a newer build, and is
+	left as it is.
 ]=]
 export type Writes = {
 	Share: (string, { Rules.Rule }, number) -> boolean,
@@ -74,7 +75,7 @@ end
 	@param name string
 	@param run () -> boolean
 	@return boolean -- what `run` returned, or false when it threw
-	Runs `run` as one undo step; on an error the step is cancelled and the error warned.
+	Runs `run` as one undo step; on an error the step keeps what was written and the error is warned.
 ]]
 local function recorded(name: string, run: () -> boolean): boolean
 	local recording = ChangeHistoryService:TryBeginRecording(name)
@@ -96,13 +97,13 @@ end
 	@param themes any -- the config's Themes list
 	@param name string
 	@param owner number
-	@return { any } -- a copy without that owner's entry for that name
+	@return { any } -- a copy without that owner's entry for that name, or an entry for it with no Owner
 ]]
 local function without(themes: any, name: string, owner: number): { any }
 	local kept = {}
 
 	for _, entry in if type(themes) == "table" then themes else {} do
-		if not (type(entry) == "table" and entry.Name == name and entry.Owner == owner) then
+		if not (type(entry) == "table" and entry.Name == name and (entry.Owner == owner or entry.Owner == nil)) then
 			table.insert(kept, entry)
 		end
 	end
@@ -139,48 +140,21 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 		return if ok and type(raw) == "string" and type(value) == "table" then value else nil
 	end
 
-	--[[ @return { [string]: any } -- the config's decoded JSON, or an empty table ]]
-	local function decoded(): { [string]: any }
-		return load() or {}
-	end
-
 	--[[
 		Reads the config into the store: the shared themes, and the theme the place was last styled
 		with. On the first read that theme is also picked, so a teammate opens on what the place uses.
 	]]
 	local function read()
-		local data = decoded()
+		local data = load() or {}
 		local themes = Library.LoadPlace(data)
+		local name = Library.ResolveApplied(data, vide.untrack(store.Custom), themes, store.Me)
 
 		store.Place(themes)
 
-		if data.Applied == "" then
-			store.Applied("")
-		elseif type(data.Applied) == "string" then
-			local name: string? = data.Applied
-			local owner = data.AppliedOwner
+		if name then
+			store.Applied(name)
 
-			if not Themes.FindBuiltin(data.Applied) then
-				local mine = false
-
-				for _, theme in vide.untrack(store.Custom) do
-					mine = mine or theme.Name == data.Applied
-				end
-
-				if not (mine and owner == store.Me) then
-					local shared = false
-
-					for _, theme in themes do
-						shared = shared or (theme.Name == data.Applied .. " (place)" and theme.Owner == owner)
-					end
-
-					name = if shared then data.Applied .. " (place)" else nil -- gone: name nothing
-				end
-			end
-
-			store.Applied(name or "")
-
-			if first and name then
+			if first and name ~= "" then
 				store.Active(name)
 			end
 		end
@@ -233,7 +207,11 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 				local kept = without(data.Themes, old, owner)
 
 				for _, entry in if type(data.Themes) == "table" then data.Themes else {} do
-					if type(entry) == "table" and entry.Name == old and entry.Owner == owner then
+					if
+						type(entry) == "table"
+						and entry.Name == old
+						and (entry.Owner == owner or entry.Owner == nil)
+					then
 						table.insert(kept, { Name = new, Rules = entry.Rules, Owner = owner })
 					end
 				end
@@ -265,6 +243,7 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 		read()
 	end
 
+	--[[ Follows a config added to or taken out of ServerStorage. ]]
 	local function onChild(child: Instance)
 		if child.Name == CONFIG_NAME then
 			task.defer(watch)

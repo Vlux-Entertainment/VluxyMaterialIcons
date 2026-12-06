@@ -9,16 +9,15 @@
 	@class Panel
 ]=]
 
-local FolderTint = require("../Services/FolderTint")
 local Hint = require("./Hint")
 local Icon = require("./Icons")
 local Kit = require("./Kit")
 local Library = require("../Pure/Library")
-local PlaceConfig = require("../Services/PlaceConfig")
 local RuleEditor = require("./RuleEditor")
 local RuleList = require("./RuleList")
 local Store = require("../State/Store")
 local Style = require("./Style")
+local Text = require("../Pure/Text")
 local ThemeActions = require("../Services/ThemeActions")
 local ThemeList = require("./ThemeList")
 local Themes = require("../Pure/Themes")
@@ -45,7 +44,7 @@ local padding = Kit.Padding
 local list = Kit.List
 local rowButton = Kit.RowButton
 local titleLine = Kit.TitleLine
-local escape = Kit.Escape
+local escape = Text.Escape
 
 type RuleEditor = RuleEditor.RuleEditor
 
@@ -53,31 +52,19 @@ type RuleEditor = RuleEditor.RuleEditor
 	Builds the panel and mounts it into the widget.
 
 	@param store Store.Store
-	@param tint FolderTint.FolderTint -- for the Apply button
-	@param place PlaceConfig.PlaceConfig -- to share custom themes with the place
+	@param actions ThemeActions.ThemeActions -- what the buttons do; the panel sets its Say and Picked
 	@param widget DockWidgetPluginGui
-	@return () -> () -- unmounts it, after writing any rule edits still waiting for the place
-	@return ThemeActions.ThemeActions -- the actions it uses, for the toolbar's Apply
+	@return () -> () -- unmounts it
 ]=]
-local function Panel(
-	store: Store.Store,
-	tint: FolderTint.FolderTint,
-	place: PlaceConfig.PlaceConfig,
-	widget: DockWidgetPluginGui
-): (() -> (), ThemeActions.ThemeActions)
+local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, widget: DockWidgetPluginGui): () -> ()
 	local settingsOpen = vide.source(false)
 	local openKey = vide.source(0)
 	local toast = vide.source("")
 	local scroller: ScrollingFrame? = nil
 
-	--[[ @return Library.Library -- the current values, read reactively ]]
-	local function current(): Library.Library
-		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
-	end
-
 	--[[ @return Themes.Theme?, boolean -- the picked theme, and whether it is read-only ]]
 	local function activeTheme(): (Themes.Theme?, boolean)
-		return Library.Find(current(), store.Active())
+		return Library.Find(Store.Library(store), store.Active())
 	end
 
 	--[[ @return boolean -- whether the picked theme is a custom one, so its rules can be edited ]]
@@ -95,9 +82,7 @@ local function Panel(
 	local renamedAt = -math.huge
 
 	--[[ Shows a short message at the bottom for at least 3 s; one right after a rename joins it. ]]
-	local function say(text: string)
-		local renamed = string.sub(text, 1, 11) == "Renamed to "
-
+	local function say(text: string, renamed: boolean)
 		if os.clock() - renamedAt < 1.5 then
 			text = `{vide.untrack(toast)} · {text}`
 		end
@@ -111,7 +96,8 @@ local function Panel(
 		end)
 	end
 
-	local actions = ThemeActions.new(store, place, tint, say, function()
+	actions.Say = say
+	actions.Picked = function()
 		-- a pick shows the new theme's rules closed and scrolled to the top
 		local frame = scroller
 
@@ -120,7 +106,7 @@ local function Panel(
 		end
 
 		openKey(0)
-	end)
+	end
 
 	local themeEditor: RuleEditor = {
 		Rules = function()
@@ -130,7 +116,7 @@ local function Panel(
 		end,
 		Editable = customOn,
 		Locked = function()
-			say("Copy the theme to edit it")
+			say("Copy the theme to edit it", false)
 		end,
 		Set = actions.SetRules,
 	}
@@ -139,7 +125,8 @@ local function Panel(
 	local function addRule()
 		local rules = table.clone(themeEditor.Rules())
 
-		if not (rules[1] and rules[1].Text == "") then -- an empty new rule on top is reused, not stacked
+		-- an empty new rule on top is reused, not stacked
+		if not (rules[1] and rules[1].Text == "") then
 			table.insert(rules, 1, Library.NewRule())
 			themeEditor.Set(rules)
 		end
@@ -151,7 +138,8 @@ local function Panel(
 		local frame = scroller
 
 		if frame then
-			frame.CanvasPosition = Vector2.zero -- the new rule is first
+			-- the new rule is first
+			frame.CanvasPosition = Vector2.zero
 		end
 	end
 
@@ -312,6 +300,7 @@ local function Panel(
 		})
 	end
 
+	--[[ @return Frame -- the whole panel: top bar, themes, rules header, rules and the message toast ]]
 	local function ui(): any
 		local listParts = RuleList.Build({ themeEditor }, openKey, noneOn)
 		local search = table.remove(listParts, 1)
@@ -348,9 +337,15 @@ local function Panel(
 					SortOrder = Enum.SortOrder.LayoutOrder,
 					measured(topContent),
 				}),
-				table.unpack(
-					ThemeList(store, actions, vide.derive(current), vide.derive(actions.Shared), settingsOpen)
-				),
+				table.unpack(ThemeList(
+					store,
+					actions,
+					vide.derive(function()
+						return Store.Library(store)
+					end),
+					vide.derive(actions.Shared),
+					settingsOpen
+				)),
 			}),
 			rulesHeader({ search }),
 			create("ScrollingFrame")({
@@ -398,12 +393,7 @@ local function Panel(
 		}))
 	end
 
-	local unmount = vide.mount(ui, widget)
-
-	return function()
-		actions.Destroy()
-		unmount()
-	end, actions
+	return vide.mount(ui, widget)
 end
 
 return Panel

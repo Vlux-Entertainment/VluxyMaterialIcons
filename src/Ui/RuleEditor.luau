@@ -19,6 +19,7 @@ local Library = require("../Pure/Library")
 local Lists = require("../Pure/Lists")
 local Rules = require("../Pure/Rules")
 local Style = require("./Style")
+local Text = require("../Pure/Text")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
@@ -53,8 +54,8 @@ local rowButton = Kit.RowButton
 local preview = Kit.Preview
 local packedX = Kit.PackedX
 local fieldLabel = Kit.FieldLabel
-local split = Kit.Split
-local summary = Kit.Summary
+local split = Text.Split
+local summary = Text.Summary
 local nextOrder = Kit.NextOrder
 
 local RuleEditor = {}
@@ -243,7 +244,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		local updated = table.clone(rule() :: any)
 
 		for name, value in patch do
-			updated[name] = if value == false then nil else value -- false clears a field
+			-- false clears a field
+			updated[name] = if value == false then nil else value
 		end
 
 		editor.Set(Lists.Replace(editor.Rules(), index, updated))
@@ -263,7 +265,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 			editor.Set(Lists.Remove(rules, index))
 		elseif target >= 1 and target <= #rules then
 			if open() then
-				openKey(key + step) -- the editor moves with its rule
+				-- the editor moves with its rule
+				openKey(key + step)
 			end
 
 			editor.Set(Lists.Move(rules, index, step))
@@ -281,7 +284,8 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		local parts = {}
 
 		if open() then
-			return "" -- the open editor shows these itself
+			-- the open editor shows these itself
+			return ""
 		end
 
 		if rule().Mode ~= "Words" then
@@ -353,7 +357,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				BackgroundTransparency = 1,
 				RichText = true,
 				Text = function()
-					return summary(rule().Text, true)
+					return summary(rule().Text, Style.TextDim:ToHex())
 				end,
 				Hint.On(function()
 					return rule().Text

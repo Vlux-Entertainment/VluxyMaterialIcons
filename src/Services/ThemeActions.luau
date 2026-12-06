@@ -3,7 +3,7 @@
 --[=[
 	What the panel and the toolbar do to themes: pick, copy, delete, rename, share, edit rules and
 	Apply. It keeps the store, the place's shared themes and the applied record in step, and tells
-	the user what happened through `say`.
+	the user what happened through `Say`, which a panel sets.
 
 	@class ThemeActions
 ]=]
@@ -32,6 +32,9 @@ local vide = require("../Packages/vide")
 	.Apply () -> ()
 	.Flush () -> () -- writes rule edits still waiting for the place
 	.Destroy () -> () -- flushes; call when the plugin unloads
+	.Say (text: string, renamed: boolean) -> () -- set by a panel to show a short message; `renamed`
+		marks the note that a theme was renamed, so the next message can join it
+	.Picked () -> () -- set by a panel, called on every pick, so it can close and scroll back its rules
 ]=]
 export type ThemeActions = {
 	Changed: vide.Source<boolean>,
@@ -46,6 +49,8 @@ export type ThemeActions = {
 	Apply: () -> (),
 	Flush: () -> (),
 	Destroy: () -> (),
+	Say: (string, boolean) -> (),
+	Picked: () -> (),
 }
 
 local WRITE_DELAY = 1.5
@@ -56,48 +61,42 @@ local ThemeActions = {}
 	@param store Store.Store
 	@param place PlaceConfig.PlaceConfig
 	@param tint FolderTint.FolderTint
-	@param say (text: string) -> () -- shows a short message
-	@param picked (() -> ())? -- called on every pick, so a panel can close and scroll back its rules
 	@return ThemeActions
 ]=]
-function ThemeActions.new(
-	store: Store.Store,
-	place: PlaceConfig.PlaceConfig,
-	tint: FolderTint.FolderTint,
-	say: (string) -> (),
-	picked: (() -> ())?
-): ThemeActions
+function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, tint: FolderTint.FolderTint): ThemeActions
 	local changed = vide.source(false)
 	local pending: string? = nil
 	local timer: thread? = nil
+	local self: ThemeActions
 
-	--[[ @return Library.Library -- the current values; reactive when read inside vide ]]
-	local function current(): Library.Library
-		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
+	--[[ Shows a short message through the panel's `Say`. ]]
+	local function say(text: string, renamed: boolean?)
+		self.Say(text, renamed == true)
 	end
 
 	--[[ @return { [string]: boolean } -- the names of the themes shared in the place, without " (place)" ]]
 	local function shared(): { [string]: boolean }
-		return Library.SharedNames(store.Place(), store.Me)
+		return Library.SharedNames(store.Place(), store.Me, store.Custom())
 	end
 
 	--[[
 		Writes the place's shared themes with `name` in or out; other shared themes stay as they are.
 		@param name string -- one of the user's custom themes
 		@param include boolean
+		@return boolean -- false when the place config refused the write
 	]]
-	local function writeShared(name: string, include: boolean)
+	local function writeShared(name: string, include: boolean): boolean
 		if not include then
-			place.Unshare(name, store.Me)
-
-			return
+			return place.Unshare(name, store.Me)
 		end
 
 		for _, theme in store.Custom() do
 			if theme.Name == name then
-				place.Share(name, theme.Rules, store.Me)
+				return place.Share(name, theme.Rules, store.Me)
 			end
 		end
+
+		return true
 	end
 
 	--[[ Drops the waiting place write without making it. ]]
@@ -123,9 +122,7 @@ function ThemeActions.new(
 
 	--[[ Picks the theme the panel shows and Apply uses. ]]
 	local function pick(name: string)
-		if picked then
-			picked()
-		end
+		self.Picked()
 
 		store.Active(name)
 		Store.Save(store)
@@ -133,9 +130,9 @@ function ThemeActions.new(
 
 	--[[ Copies the picked theme, or starts an empty one, as a custom theme and picks it. ]]
 	local function makeCustom(copy: boolean)
-		local theme = if copy then Library.Find(current(), store.Active()) else nil
+		local theme = if copy then Library.Find(Store.Snapshot(store), store.Active()) else nil
 		local base = if theme then Library.DisplayName(theme.Name) .. " copy" else "My theme"
-		local name = Lists.UniqueName(Library.Names(current()), base)
+		local name = Lists.UniqueName(Library.Names(Store.Snapshot(store)), base)
 		local rules = if theme then table.clone(theme.Rules) else {}
 
 		store.Custom(Lists.Add(store.Custom(), { Name = name, Rules = rules }))
@@ -162,15 +159,16 @@ function ThemeActions.new(
 		@return string -- the theme's name, new or not
 	]]
 	local function claimName(name: string): string
-		local new = Library.FreeName(current(), name)
+		local new = Library.FreeName(Store.Snapshot(store), name)
 
 		if not new then
 			return name
 		end
 
+		store.Removed[name] = true
 		store.Custom(Library.Rename(store.Custom(), name, new))
 		follow(name, new)
-		say(`Renamed to "{new}": a teammate shares "{name}"`)
+		say(`Renamed to "{new}": a teammate shares "{name}"`, true)
 
 		return new
 	end
@@ -180,7 +178,8 @@ function ThemeActions.new(
 		local wasShared = shared()[name]
 
 		if wasShared and pending == name then
-			cancel() -- the place copy goes away, so its waiting edits need not be written
+			-- the place copy goes away, so its waiting edits need not be written
+			cancel()
 		else
 			flush()
 		end
@@ -189,14 +188,22 @@ function ThemeActions.new(
 			name = claimName(name)
 		end
 
-		writeShared(name, not wasShared)
-		say(if wasShared then "No longer shared" else "Shared with this place")
+		if not writeShared(name, not wasShared) then
+			say(
+				if wasShared
+					then "Place config is unreadable; still shared"
+					else "Place config is unreadable; not shared"
+			)
+		else
+			say(if wasShared then "No longer shared" else "Shared with this place")
+		end
 	end
 
 	--[[ Deletes the custom theme called `name`; the panel falls back to MaterialIcons. ]]
 	local function deleteCustom(name: string)
 		if pending == name then
-			cancel() -- the theme goes, so its waiting edits need not be written
+			-- the theme goes, so its waiting edits need not be written
+			cancel()
 		else
 			flush()
 		end
@@ -209,15 +216,17 @@ function ThemeActions.new(
 			end
 		end
 
-		if shared()[name] then
-			writeShared(name, false)
+		if shared()[name] and not writeShared(name, false) then
+			say("Place config is unreadable; the shared copy stays")
 		end
 
 		if store.Applied() == name then
-			store.Applied("") -- the theme is gone, so nothing names it as applied any more
+			-- the theme is gone, so nothing names it as applied any more
+			store.Applied("")
 			place.SetApplied("", 0)
 		end
 
+		store.Removed[name] = true
 		store.Custom(kept)
 
 		if store.Active() == name then
@@ -230,39 +239,47 @@ function ThemeActions.new(
 	--[[ Applies the picked theme to the place and reports how many folders and models it styled. ]]
 	local function apply()
 		local name = store.Active()
+		local _, readOnly = Library.Find(Store.Snapshot(store), name)
 
-		local _, readOnly = Library.Find(current(), name)
-		local share = not readOnly and not shared()[name]
-		-- edits waiting for this theme's place copy go into Apply's undo step; any other theme's go now
-		local dirty = pending == name
-
-		if dirty then
-			cancel()
-		else
+		-- edits waiting for this theme's place copy stay waiting until the sweep's hook writes them
+		if pending ~= name then
 			flush()
 		end
 
-		if share then
+		if not readOnly and not shared()[name] then
 			name = claimName(name)
 		end
 
 		store.Applied(name)
 		changed(false)
 		Store.Save(store)
-		local theme = Library.Find(current(), name)
-		local owner = if theme and theme.Owner then theme.Owner elseif readOnly then 0 else store.Me
 
 		say("Applying...")
-		tint.Apply(function(styled)
+		tint.Apply(name, function(styled)
 			say(`Styled {styled} item{if styled == 1 then "" else "s"}`)
 		end, function()
-			-- in the sweep's undo step, so one undo takes back the whole Apply; teammates can only see
-			-- and reapply what the place holds, so an unshared custom theme is shared first
-			if (share or dirty) and theme then
-				place.Raw.Share(name, theme.Rules, store.Me)
+			-- in the sweep's undo step, so one undo takes back the whole Apply. The theme is looked up
+			-- again here: the applied record follows a rename and is cleared by a delete.
+			local current = store.Applied()
+			local theme, locked = Library.Find(Store.Snapshot(store), current)
+
+			if not theme then
+				return
 			end
 
-			place.Raw.SetApplied(Library.StripPlace(name), owner)
+			-- teammates can only see and reapply what the place holds, so an unshared custom theme is
+			-- shared first, and waiting edits to a shared one go in now
+			if not locked and (not shared()[current] or pending == current) then
+				if pending == current then
+					cancel()
+				end
+
+				place.Raw.Share(current, theme.Rules, store.Me)
+			end
+
+			local owner = if theme.Owner then theme.Owner elseif locked then 0 else store.Me
+
+			place.Raw.SetApplied(Library.StripPlace(current), owner)
 		end)
 	end
 
@@ -270,7 +287,7 @@ function ThemeActions.new(
 	local function rename(old: string, typed: string)
 		local new = string.gsub(typed, "^%s*(.-)%s*$", "%1")
 
-		if not Library.CanRename(current(), old, new) then
+		if not Library.CanRename(Store.Snapshot(store), old, new) then
 			return
 		end
 
@@ -278,11 +295,12 @@ function ThemeActions.new(
 
 		local wasShared = shared()[old]
 
+		store.Removed[old] = true
 		store.Custom(Library.Rename(store.Custom(), old, new))
 		follow(old, new)
 
-		if wasShared then
-			place.RenameShared(old, new, store.Me)
+		if wasShared and not place.RenameShared(old, new, store.Me) then
+			say("Place config is unreadable; the shared copy keeps its old name")
 		end
 	end
 
@@ -321,7 +339,7 @@ function ThemeActions.new(
 		end
 	end
 
-	return {
+	self = {
 		Changed = changed,
 		Shared = shared,
 		Pick = pick,
@@ -334,7 +352,11 @@ function ThemeActions.new(
 		Apply = apply,
 		Flush = flush,
 		Destroy = flush,
+		Say = function() end,
+		Picked = function() end,
 	}
+
+	return self
 end
 
 return ThemeActions

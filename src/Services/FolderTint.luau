@@ -22,12 +22,13 @@ local vide = require("../Packages/vide")
 --[=[
 	@interface FolderTint
 	@within FolderTint
-	.Apply (onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the place now and
-		calls back with how many got a rule; `before` runs in the sweep's undo step, before its writes
+	.Apply (name: string, onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the
+		place now with the theme called `name` and calls back with how many got a rule; `before` runs in
+		the sweep's undo step, before its writes. A later Apply's theme wins over an earlier one's.
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
-	Apply: (((number) -> ())?, (() -> ())?) -> (),
+	Apply: (string, ((number) -> ())?, (() -> ())?) -> (),
 	Destroy: () -> (),
 }
 
@@ -105,12 +106,27 @@ end
 ]]
 local function same(current: any, wanted: any): boolean
 	if typeof(current) == "Color3" and typeof(wanted) == "Color3" then
-		return current:ToHex() == wanted:ToHex()
+		-- within half an 8-bit step, as ToHex would round them
+		return math.abs(current.R - wanted.R) < 1 / 510
+			and math.abs(current.G - wanted.G) < 1 / 510
+			and math.abs(current.B - wanted.B) < 1 / 510
 	elseif typeof(current) == "Content" and typeof(wanted) == "Content" then
 		return current.SourceType == wanted.SourceType and current.Uri == wanted.Uri
 	end
 
 	return false
+end
+
+--[[
+	@param instance any
+	@param property string
+	@param value any
+	Sets the property unless it already has the value; it may throw.
+]]
+local function assign(instance: any, property: string, value: any)
+	if not same(instance[property], value) then
+		instance[property] = value
+	end
 end
 
 --[[
@@ -120,15 +136,7 @@ end
 	@return boolean -- whether the write worked; a value already in place is not written again
 ]]
 local function write(instance: Instance, property: string, value: any): boolean
-	return (
-		pcall(function()
-			local target = instance :: any
-
-			if not same(target[property], value) then
-				target[property] = value
-			end
-		end)
-	)
+	return (pcall(assign, instance, property, value))
 end
 
 type Look = { Icon: Content?, Tint: Color3? }
@@ -153,33 +161,32 @@ local function look(rule: Rules.Rule, looks: { [Rules.Rule]: Look }): Look
 end
 
 --[[
-	@param instance Instance
+	@param saved any -- the instance's PREV_ATTRIBUTE value
+	@param isFolder boolean
 	@return Content -- the icon the instance had before the plugin owned it
 	@return Color3? -- its tint then, for folders; black is a folder's untinted default
 ]]
-local function previous(instance: Instance): (Content, Color3?)
-	local saved = instance:GetAttribute(PREV_ATTRIBUTE)
+local function previous(saved: any, isFolder: boolean): (Content, Color3?)
 	local uri, hex = string.match(if type(saved) == "string" then saved else "", "^(.-)|(%x*)$")
 	local tint = if hex and #hex == 6 then Color3.fromHex(hex) else Color3.new(0, 0, 0)
 
-	return if uri and uri ~= "" then Content.fromUri(uri) else Content.none,
-		if instance:IsA("Folder") then tint else nil
+	return if uri and uri ~= "" then Content.fromUri(uri) else Content.none, if isFolder then tint else nil
 end
 
 --[[
 	@param instance Instance
-	@return boolean -- whether the old values could be read and saved
+	@return string? -- the saved value, or nil when the old values could not be read
 
 	Saves the instance's icon and tint before the plugin first changes them, as "icon|RRGGBB". The
 	usual case, no icon and no tint, is saved as "" so the attribute only marks ownership.
 ]]
-local function own(instance: Instance): boolean
+local function own(instance: Instance): string?
 	local ok, icon = pcall(function()
 		return (instance :: any).ExplorerIconContent :: Content
 	end)
 
 	if not ok then
-		return false
+		return nil
 	end
 
 	local tinted, tint = pcall(function()
@@ -188,9 +195,11 @@ local function own(instance: Instance): boolean
 	local hex = if instance:IsA("Folder") and tinted then string.upper(tint:ToHex()) else ""
 	local uri = icon.Uri or ""
 
-	instance:SetAttribute(PREV_ATTRIBUTE, if uri == "" and (hex == "" or hex == "000000") then "" else `{uri}|{hex}`)
+	local saved = if uri == "" and (hex == "" or hex == "000000") then "" else `{uri}|{hex}`
 
-	return true
+	instance:SetAttribute(PREV_ATTRIBUTE, saved)
+
+	return saved
 end
 
 --[[
@@ -215,11 +224,13 @@ end
 
 --[[
 	@param instance Instance
+	@param saved any -- its PREV_ATTRIBUTE value
+	@param isFolder boolean
 
 	Puts back the values `own` saved and forgets them.
 ]]
-local function release(instance: Instance)
-	local icon, tint = previous(instance)
+local function release(instance: Instance, saved: any, isFolder: boolean)
+	local icon, tint = previous(saved, isFolder)
 
 	write(instance, "ExplorerIconContent", icon)
 
@@ -243,33 +254,41 @@ local function apply(instance: Instance, rule: Rules.Rule?, looks: { [Rules.Rule
 	upgrade(instance)
 
 	local isFolder = instance:IsA("Folder")
-	local owned = instance:GetAttribute(PREV_ATTRIBUTE) ~= nil
+	local saved = instance:GetAttribute(PREV_ATTRIBUTE)
 
 	if rule and (isFolder or rule.Icon) then
-		if not owned and not own(instance) then
-			return false
+		if saved == nil then
+			saved = own(instance)
+
+			if saved == nil then
+				return false
+			end
 		end
 
-		local oldIcon, oldTint = previous(instance)
 		local wanted = look(rule, looks)
-		local ok = write(instance, "ExplorerIconContent", wanted.Icon or oldIcon)
+		local oldIcon: Content?, oldTint: Color3? = nil, nil
 
-		if isFolder and wanted.Tint then
-			ok = write(instance, "IconTint", wanted.Tint) and ok
-		elseif isFolder and oldTint then
-			ok = write(instance, "IconTint", oldTint) and ok
+		if not wanted.Icon or (isFolder and not wanted.Tint) then
+			oldIcon, oldTint = previous(saved, isFolder)
+		end
+
+		local ok = write(instance, "ExplorerIconContent", wanted.Icon or oldIcon)
+		local tint = wanted.Tint or oldTint
+
+		if isFolder and tint then
+			ok = write(instance, "IconTint", tint) and ok
 		end
 
 		return ok
-	elseif owned then
-		release(instance)
+	elseif saved ~= nil then
+		release(instance, saved, isFolder)
 	end
 
 	return true
 end
 
 --[=[
-	Starts the service. It updates the place straight away while `Enabled` is on.
+	Starts the service. Nothing in the place changes until Apply is called.
 
 	@param store Store.Store
 	@return FolderTint
@@ -290,14 +309,18 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 	local dones: { (number) -> () } = {}
 	local befores: { () -> () } = {}
+	local wanted = ""
 
 	--[[
 		@return number -- how many got a rule
-		One pass: finds every folder and model and its rule, yielding on a time budget, then writes
-		without yielding as one undo step. On an error the step is cancelled and the error raised.
+		One pass: finds every folder and model and its rule under the theme the latest Apply named,
+		yielding on a time budget, then writes without yielding as one undo step. On an error the step
+		keeps what was written and the error is raised.
 	]]
 	local function pass(): number
 		local library = Store.Snapshot(store)
+
+		library.Active = wanted
 		local packages = vide.untrack(store.Packages)
 		local matched: { [string]: Rules.Rule | false } = {}
 		local packaged: { [Instance]: boolean } = {}
@@ -385,7 +408,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			ok, result = pcall(pass)
 
 			if not ok then
-				warn(`[VluxyMaterialIcons] Apply failed and was undone: {result}`)
+				warn(`[VluxyMaterialIcons] Apply stopped part way; Ctrl+Z takes back what it changed: {result}`)
 			end
 		until not again or destroyed
 
@@ -411,7 +434,9 @@ function FolderTint.new(store: Store.Store): FolderTint
 	end
 
 	return {
-		Apply = function(onDone, before)
+		Apply = function(name, onDone, before)
+			wanted = name
+
 			if onDone then
 				table.insert(dones, onDone)
 			end

@@ -20,6 +20,8 @@ local vide = require("../Packages/vide")
 	.Packages vide.Source<boolean> -- whether to style inside package folders too
 	.Place vide.Source<{ Themes.Theme }> -- themes shared in the open place; never saved here
 	.Me number -- the user's Roblox id, 0 when Studio will not say
+	.Removed { [string]: boolean } -- custom theme names this session deleted or renamed away, so a
+		save drops them but keeps themes another Studio window saved
 	.Plugin Plugin
 ]=]
 export type Store = {
@@ -29,6 +31,7 @@ export type Store = {
 	Packages: vide.Source<boolean>,
 	Place: vide.Source<{ Themes.Theme }>,
 	Me: number,
+	Removed: { [string]: boolean },
 	Plugin: Plugin,
 }
 
@@ -87,8 +90,17 @@ function Store.new(plugin: Plugin): Store
 		Packages = vide.source(read(plugin, PACKAGES_KEY) == true),
 		Place = vide.source({}),
 		Me = me(),
+		Removed = {},
 		Plugin = plugin,
 	}
+end
+
+--[=[
+	@param store Store
+	@return Library.Library -- the current values; reactive when read inside vide
+]=]
+function Store.Library(store: Store): Library.Library
+	return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
 end
 
 --[=[
@@ -97,12 +109,13 @@ end
 ]=]
 function Store.Snapshot(store: Store): Library.Library
 	return vide.untrack(function()
-		return { Active = store.Active(), Custom = store.Custom(), Place = store.Place(), Me = store.Me }
+		return Store.Library(store)
 	end)
 end
 
 --[=[
-	Saves the library and settings to the plugin; call after changing any source.
+	Saves the library and settings to the plugin; call after changing any source. Custom themes
+	another Studio window saved are kept, unless this session deleted or renamed them.
 
 	@param store Store
 ]=]
@@ -114,7 +127,10 @@ function Store.Save(store: Store)
 
 		local key = placeKey()
 
-		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = library.Custom })
+		local saved = Library.Load(read(store.Plugin, KEY)).Custom
+		local custom = Library.MergeCustom(saved, library.Custom, store.Removed)
+
+		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = custom })
 		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
 
 		if key then

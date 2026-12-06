@@ -13,6 +13,7 @@ local Kit = require("./Kit")
 local RuleEditor = require("./RuleEditor")
 local Rules = require("../Pure/Rules")
 local Style = require("./Style")
+local Text = require("../Pure/Text")
 local Window = require("../Pure/Window")
 local vide = require("../Packages/vide")
 
@@ -26,7 +27,7 @@ local KEY_SPAN = 100000
 local EMPTY_RULE = { Text = "", Mode = "Words" }
 
 local label = Kit.Label
-local found = Kit.Found
+local found = Text.Found
 local searchBox = Kit.SearchBox
 local nextOrder = Kit.NextOrder
 local ruleRow = RuleEditor.Row

@@ -171,7 +171,7 @@ return {
 			{ Name = "Mine (place)", Rules = {}, Owner = 7 },
 			{ Name = "Theirs (place)", Rules = {}, Owner = 8 },
 			{ Name = "Nobody (place)", Rules = {} },
-		}, 7)
+		}, 7, {})
 
 		expect.equal(names.Mine, true)
 		expect.equal(names.Theirs, nil)
@@ -216,5 +216,54 @@ return {
 		expect.equal(Library.FreeName(library, "Free"), nil)
 		expect.equal(Library.DisplayName("Default"), "None")
 		expect.equal(Library.DisplayName("T (place)"), "T")
+	end,
+
+	["an entry with no owner is yours when you have a custom theme of that name"] = function(expect)
+		local library = {
+			Active = "Old",
+			Custom = { { Name = "Old", Rules = {} } },
+			Place = { { Name = "Old (place)", Rules = {} }, { Name = "Stray (place)", Rules = {} } },
+			Me = 7,
+		}
+		local names = table.concat(Library.Names(library), ",")
+
+		expect.equal(Library.SharedNames(library.Place, 7, library.Custom).Old, true)
+		expect.equal(Library.SharedNames(library.Place, 7, library.Custom).Stray, nil)
+		expect.equal(Library.PlaceTaken(library, "Old"), false)
+		expect.equal(Library.PlaceTaken(library, "Stray"), true)
+		expect.equal(string.find(names, "Old (place)", 1, true), nil)
+		expect.equal(string.find(names, "Stray (place)", 1, true) ~= nil, true)
+	end,
+
+	["saving keeps another window's themes unless this session removed them"] = function(expect)
+		local saved = { { Name = "A", Rules = {} }, { Name = "Other", Rules = {} }, { Name = "Gone", Rules = {} } }
+		local mine = { { Name = "B", Rules = {} }, { Name = "A", Rules = { Library.NewRule() } } }
+		local merged = Library.MergeCustom(saved, mine, { Gone = true })
+		local names = {}
+
+		for _, theme in merged do
+			table.insert(names, theme.Name)
+		end
+
+		expect.equal(table.concat(names, ","), "B,A,Other")
+		expect.equal(#merged[2].Rules, 1)
+	end,
+
+	["the applied theme resolves to yours, a teammate's, a built-in one or nothing"] = function(expect)
+		local custom = { { Name = "Mine", Rules = {} } }
+		local place = Library.LoadPlace({
+			Themes = { { Name = "Mine", Rules = {}, Owner = 8 }, { Name = "Theirs", Rules = {}, Owner = 8 } },
+		})
+
+		expect.equal(Library.ResolveApplied({}, custom, place, 7), nil)
+		expect.equal(Library.ResolveApplied({ Applied = "" }, custom, place, 7), "")
+		expect.equal(Library.ResolveApplied({ Applied = "Default", AppliedOwner = 0 }, custom, place, 7), "Default")
+		expect.equal(Library.ResolveApplied({ Applied = "Mine", AppliedOwner = 7 }, custom, place, 7), "Mine")
+		expect.equal(Library.ResolveApplied({ Applied = "Mine", AppliedOwner = 8 }, custom, place, 7), "Mine (place)")
+		expect.equal(
+			Library.ResolveApplied({ Applied = "Theirs", AppliedOwner = 8 }, custom, place, 7),
+			"Theirs (place)"
+		)
+		expect.equal(Library.ResolveApplied({ Applied = "Theirs", AppliedOwner = 9 }, custom, place, 7), "")
 	end,
 }

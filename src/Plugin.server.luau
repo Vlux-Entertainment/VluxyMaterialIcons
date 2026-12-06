@@ -11,6 +11,7 @@ local FolderTint = require("./Services/FolderTint")
 local Panel = require("./Ui/Panel")
 local PlaceConfig = require("./Services/PlaceConfig")
 local Store = require("./State/Store")
+local ThemeActions = require("./Services/ThemeActions")
 local Trove = require("./Packages/Trove")
 
 if not RunService:IsStudio() then
@@ -43,9 +44,11 @@ trove:Add(tint.Destroy)
 local place = PlaceConfig.new(store)
 
 trove:Add(place.Destroy)
-local unmount, actions = Panel(store, tint, place, widget)
+local actions = ThemeActions.new(store, place, tint)
 
-trove:Add(unmount)
+-- writes rule edits still waiting for the place when the plugin unloads
+trove:Add(actions.Destroy)
+trove:Add(Panel(store, actions, widget))
 
 trove:Connect(button.Click, function()
 	widget.Enabled = not widget.Enabled

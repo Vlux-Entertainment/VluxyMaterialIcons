@@ -72,3 +72,5 @@ Branch `feat/ui-tabs` holds all of this; open a PR to `main` when the user is ha
    `dev/` before regenerating.
 3. Maybe add back `cart` for shop/monetization names. Toolbar icons, place-level rules.
 4. Later idea: pick an icon from a folder's contents (all Sounds, all Scripts).
+5. Known limit: Ctrl+Z of a delayed place write (a shared theme's rule edits) undoes the place copy
+   only; the local theme keeps the edits. Re-syncing the local theme from the place is out of scope.

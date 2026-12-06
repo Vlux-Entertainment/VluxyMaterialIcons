@@ -13,6 +13,7 @@ local Icon = require("./Icons")
 local Kit = require("./Kit")
 local Rules = require("../Pure/Rules")
 local Style = require("./Style")
+local Text = require("../Pure/Text")
 local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
@@ -174,12 +175,12 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			end, {
 				LayoutOrder = position,
 				Visible = function()
-					return Kit.Found(entry.Text, query()) or Rules.Match(query(), asRule, words()) ~= nil
+					return Text.Found(entry.Text, query()) or Rules.Match(query(), asRule, words()) ~= nil
 				end,
 				Activated = function()
 					pick(entry.Icon)
 				end,
-				Hint.On(Kit.Summary(entry.Text)),
+				Hint.On(Text.Summary(entry.Text)),
 				create("ImageLabel")({
 					Size = UDim2.fromOffset(Style.Icon.L, Style.Icon.L),
 					AnchorPoint = Vector2.new(0.5, 0.5),
