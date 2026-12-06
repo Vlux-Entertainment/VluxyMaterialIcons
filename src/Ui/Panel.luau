@@ -40,7 +40,8 @@ local ROW_GAP = 4
 local ROW_STEP = ROW_HEIGHT + ROW_GAP
 local ROW_PADDING = 5
 local SEARCH_AFTER = 8
-local SHOWN_NAMES = { Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
+local SHOWN_NAMES: { [string]: string } =
+	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" }
 local KIND_HINTS = {
 	MaterialIcons = "Material folder icons by name",
 	StandardColored = "Colours only, no icons",
@@ -833,68 +834,68 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						TextXAlignment = Enum.TextXAlignment.Left,
 						LayoutOrder = nextOrder(),
 					}),
-					strip({
-						create("TextButton")({
-							Size = UDim2.fromOffset(24, 24),
-							BackgroundColor3 = swatch,
-							Text = "",
-							LayoutOrder = nextOrder(),
-							Activated = function()
-								picking(not picking())
-							end,
-							Hint.On("Pick a colour"),
-							corner(4),
-							stroke(function()
-								return if picking() then ACCENT else STROKE
-							end),
-						}),
-						field(
-							function()
-								local hex = rule().Hex
-
-								return if hex then "#" .. hex else "none"
-							end,
-							70,
-							function(text)
-								local hex = Hex.Parse(text)
-
-								if hex then
-									change({ Hex = hex })
-								elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
-									change({ Hex = false })
-								end
-							end
-						),
-						button({
-							Text = "Aa",
-							Hint = "Match case",
-							Width = 28,
-							Color = CARD,
-							TextColor = function()
-								return if rule().CaseSensitive then ACCENT else MUTED
-							end,
-							Activated = function()
-								change({ CaseSensitive = if rule().CaseSensitive then false else true })
-							end,
-						}),
-					}),
-					Controls.Dropdown({
-						Hint = "How names match: whole words, part of the name, start, end or the exact name",
-						Value = function(mode: string?): string?
-							if mode then
-								change({ Mode = mode })
-
-								return nil
-							end
-
-							return rule().Mode
-						end,
-						Options = Library.Modes,
-						Names = MODE_NAMES,
-						Order = nextOrder(),
-					}),
-					nameList(rule, change),
 				}),
+				strip({
+					create("TextButton")({
+						Size = UDim2.fromOffset(24, 24),
+						BackgroundColor3 = swatch,
+						Text = "",
+						LayoutOrder = nextOrder(),
+						Activated = function()
+							picking(not picking())
+						end,
+						Hint.On("Pick a colour"),
+						corner(4),
+						stroke(function()
+							return if picking() then ACCENT else STROKE
+						end),
+					}),
+					field(
+						function()
+							local hex = rule().Hex
+
+							return if hex then "#" .. hex else "none"
+						end,
+						70,
+						function(text)
+							local hex = Hex.Parse(text)
+
+							if hex then
+								change({ Hex = hex })
+							elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
+								change({ Hex = false })
+							end
+						end
+					),
+					button({
+						Text = "Aa",
+						Hint = "Match case",
+						Width = 28,
+						Color = CARD,
+						TextColor = function()
+							return if rule().CaseSensitive then ACCENT else MUTED
+						end,
+						Activated = function()
+							change({ CaseSensitive = if rule().CaseSensitive then false else true })
+						end,
+					}),
+				}),
+				Controls.Dropdown({
+					Hint = "How names match: whole words, part of the name, start, end or the exact name",
+					Value = function(mode: string?): string?
+						if mode then
+							change({ Mode = mode })
+
+							return nil
+						end
+
+						return rule().Mode
+					end,
+					Options = Library.Modes,
+					Names = MODE_NAMES,
+					Order = nextOrder(),
+				}),
+				nameList(rule, change),
 				vide.show(pickingIcon, function()
 					return iconGrid(function()
 						return rule().Icon
@@ -1134,7 +1135,7 @@ local function Panel(
 	--[[ Copies the picked theme, or starts an empty one, as a custom theme and picks it. ]]
 	local function makeCustom(copy: boolean)
 		local theme = if copy then activeTheme() else nil
-		local base = if theme then (string.gsub(theme.Name, " %(place%)$", "")) .. " copy" else "My theme"
+		local base = if theme then displayName(theme.Name) .. " copy" else "My theme"
 		local name = Lists.UniqueName(names(), base)
 		local rules = if theme then table.clone(theme.Rules) else {}
 
@@ -1244,7 +1245,13 @@ local function Panel(
 	local function rename(old: string, typed: string)
 		local new = string.gsub(typed, "^%s*(.-)%s*$", "%1")
 
-		if new == "" or new == old or table.find(names(), new) or string.find(new, "%(place%)$") then
+		local taken = table.find(names(), new) ~= nil
+
+		for _, shown in SHOWN_NAMES do
+			taken = taken or string.lower(shown) == string.lower(new)
+		end
+
+		if new == "" or new == old or taken or string.find(new, "%(place%)$") then
 			return
 		end
 
