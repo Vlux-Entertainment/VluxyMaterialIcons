@@ -13,7 +13,7 @@ local vide = require("../Packages/vide")
 local create = vide.create :: any
 
 --[=[
-	@type Name "Settings" | "Delete" | "Search" | "Power" | "ExpandMore" | "ChevronRight" | "Add" | "Copy" | "Refresh" | "Check" | "Lock" | "Share" | "Close" | "ArrowUp" | "ArrowDown"
+	@type Name "Settings" | "Delete" | "Search" | "Power" | "ExpandMore" | "ChevronRight" | "Add" | "Copy" | "Refresh" | "Check" | "Lock" | "Share" | "Close" | "ArrowUp" | "ArrowDown" | "Edit" | "Block"
 	@within Icons
 ]=]
 local SHEETS: { [string]: { string | Vector2 } } = {
@@ -32,6 +32,8 @@ local SHEETS: { [string]: { string | Vector2 } } = {
 	Close = { "rbxassetid://8445470984", Vector2.new(304, 304) },
 	ArrowUp = { "rbxassetid://8445470826", Vector2.new(304, 404) },
 	ArrowDown = { "rbxassetid://8445470826", Vector2.new(704, 404) },
+	Edit = { "rbxassetid://8445470559", Vector2.new(704, 504) },
+	Block = { "rbxassetid://8445470826", Vector2.new(304, 304) },
 }
 
 --[=[
