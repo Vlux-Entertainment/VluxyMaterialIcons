@@ -2,7 +2,8 @@
 
 --[=[
 	A folder's or model's own choice, kept in its `VluxyMaterialIcons_Override` attribute: absent
-	means Auto (the theme decides), "off" opts it out, and "icon|RRGGBB" gives it a custom look where
+	means Auto (the theme decides), "off" opts it out ("off|icon|RRGGBB" keeps a custom look for when it is
+	turned back on), and "icon|RRGGBB" gives it a custom look where
 	an empty part means none and "*" means the theme's. Anything else counts as Auto.
 
 	@class Override
@@ -17,8 +18,9 @@ local Rules = require("./Rules")
 	.Kind string -- "Auto", "Off" or "Custom"
 	.Icon string? -- Custom only: a cleaned icon (Rules.CleanIcon), Override.THEME, or nil for none
 	.Hex string? -- Custom only: RRGGBB, Override.THEME, or nil for none
+	.Kept string? -- Off only: the custom value kept for when it is turned back on
 ]=]
-export type Override = { Kind: string, Icon: string?, Hex: string? }
+export type Override = { Kind: string, Icon: string?, Hex: string?, Kept: string? }
 
 local Override = {}
 
@@ -63,6 +65,12 @@ function Override.Parse(value: any): Override
 		return AUTO
 	end
 
+	local kept = string.match(value, "^off|(.*)$")
+
+	if kept then
+		return { Kind = "Off", Kept = if Override.Parse(kept).Kind == "Custom" then kept else nil }
+	end
+
 	local iconText, hexText = string.match(value, "^([^|]*)|([^|]*)$")
 
 	if not iconText or not hexText then
@@ -93,6 +101,28 @@ function Override.Format(kind: string, icon: string?, hex: string?): string?
 	end
 
 	return nil
+end
+
+--[=[
+	@param value any -- the attribute's value
+	@return string -- the value that opts it out and keeps its custom look, if it has one
+]=]
+function Override.OptOut(value: any): string
+	local old = Override.Parse(value)
+
+	if old.Kind == "Custom" then
+		return `off|{value}`
+	end
+
+	return if old.Kept then `off|{old.Kept}` else "off"
+end
+
+--[=[
+	@param value any -- the attribute's value
+	@return string? -- the value that opts it back in: its kept custom look, else nil for Auto
+]=]
+function Override.OptIn(value: any): string?
+	return Override.Parse(value).Kept
 end
 
 --[=[

@@ -398,7 +398,7 @@ end
 	@param onEnter (() -> ())? -- called when Enter is pressed in the box
 	@return TextBox -- shows `query` and writes what is typed into it
 ]=]
-function Kit.SearchBox(query: any, placeholder: string?, onEnter: (() -> ())?): any
+function Kit.SearchBox(query: vide.Source<string>, placeholder: string?, onEnter: (() -> ())?): any
 	return create("TextBox")({
 		Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 		BackgroundColor3 = Style.Field,

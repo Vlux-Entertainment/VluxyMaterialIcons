@@ -76,6 +76,7 @@ local function OverridePane(
 	picked: () -> { Instance }
 ): any
 	local selected = vide.source({} :: { Instance })
+	local skipped = vide.source(0)
 	local width = vide.source(0)
 	local pickingIcon = vide.source(false)
 	local pickingColor = vide.source(false)
@@ -108,8 +109,12 @@ local function OverridePane(
 				if instance.Parent and (instance:IsA("Folder") or instance:IsA("Model")) then
 					table.insert(found, instance)
 					table.insert(watched, instance:GetAttributeChangedSignal(Override.Attribute):Connect(queue))
+					table.insert(watched, instance:GetPropertyChangedSignal("Name"):Connect(queue))
+					table.insert(watched, instance.AncestryChanged:Connect(queue))
 				end
 			end
+
+			skipped(#vide.untrack(picked) - #found)
 
 			if moved then
 				-- a new selection starts with the picker and the wheel closed
@@ -168,7 +173,7 @@ local function OverridePane(
 		local applied = store.Applied()
 		local out = {}
 
-		library.Active = if applied ~= "" then applied else library.Active
+		library.Active = if applied ~= "" then applied else "Default"
 
 		for _, instance in selected() do
 			local override = Override.Parse(instance:GetAttribute(Override.Attribute))
@@ -298,6 +303,20 @@ local function OverridePane(
 			TextSize = Style.Size.Caption,
 			Font = Enum.Font.BuilderSans,
 			LayoutOrder = 3,
+			Hint.On(function()
+				local now, mixed = shared(key)
+				local applied = store.Applied()
+
+				if mixed then
+					return "The selected items differ"
+				elseif now and now.Source == "Custom" then
+					return "Set here for this item; the arrow puts back the theme's"
+				end
+
+				return if applied == ""
+					then "No theme is applied yet, so the theme gives nothing"
+					else `From the applied theme, {Library.DisplayName(applied)}`
+			end),
 		})
 	end
 
@@ -355,6 +374,7 @@ local function OverridePane(
 		@param greyed () -> boolean
 		@param hint (string | () -> string)?
 		@return Frame -- one property row: its name in the label column, then its controls
+		The row's hint sits on the name only, so each control keeps its own hint.
 	]]
 	local function property(name: string, children: { any }, greyed: () -> boolean, hint: any?): any
 		table.insert(
@@ -371,10 +391,10 @@ local function OverridePane(
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = 0,
+				if hint then Hint.On(hint) else nil,
 			})
 		)
 		table.insert(children, list(Style.Space.M, true))
-		table.insert(children, Hint.On(hint or ""))
 
 		return create("Frame")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
@@ -458,12 +478,10 @@ local function OverridePane(
 				BackgroundTransparency = 1,
 				Text = function()
 					local now, mixed = shared("Icon")
-					local first = selected()[1]
-
 					return if mixed
 						then MIXED
 						elseif now and now.Value then Themes.IconName(now.Value)
-						elseif first then first.ClassName
+						elseif #selected() > 0 then "Studio icon"
 						else "None"
 				end,
 				TextColor3 = function()
@@ -595,9 +613,11 @@ local function OverridePane(
 		actions.SetOverride(off, "Auto")
 	end
 
-	--[[ @return Frame -- the Managed row: a tri-state checkbox ]]
+	--[[ @return Frame -- the Managed row: a tri-state checkbox; the name and the box share one hint ]]
 	local function managedRow(): any
-		return property("Managed", {
+		local hint = "Off: Apply leaves it with Studio's icon and keeps any custom look for later"
+
+		return property("Styled", {
 			create("TextButton")({
 				Size = UDim2.fromOffset(CHECK, CHECK),
 				BackgroundColor3 = function()
@@ -625,10 +645,11 @@ local function OverridePane(
 						return managedState() == "On"
 					end,
 				}),
+				Hint.On(hint),
 			}),
 		}, function()
 			return false
-		end, "Let Apply set this icon and colour")
+		end, hint)
 	end
 
 	local dragging = vide.source(false)
@@ -730,13 +751,18 @@ local function OverridePane(
 					models = models or instance:IsA("Model")
 				end
 
-				return if #all == 1 then all[1].Name else `{#all} {if models then "items" else "folders"}`
+				local name = if #all == 1 then all[1].Name else `{#all} {if models then "items" else "folders"}`
+
+				return if skipped() > 0 then `{name} · {skipped()} skipped` else name
 			end,
 			TextColor3 = Style.Text,
 			TextSize = Style.Size.Row,
 			Font = Enum.Font.BuilderSansBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
+			Hint.On(function()
+				return if skipped() > 0 then "Only folders and models take a look; services are skipped" else ""
+			end),
 		}),
 		create("ScrollingFrame")({
 			Size = UDim2.new(1, 0, 1, -34),

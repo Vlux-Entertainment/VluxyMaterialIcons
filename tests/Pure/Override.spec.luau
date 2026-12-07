@@ -74,4 +74,16 @@ return {
 		expect.equal(icon, nil)
 		expect.equal(hex, "00FF00")
 	end,
+
+	["opting out keeps a custom look for later"] = function(expect)
+		expect.equal(Override.OptOut(nil), "off")
+		expect.equal(Override.OptOut("123|FFCA28"), "off|123|FFCA28")
+		expect.equal(Override.OptOut("off|123|FFCA28"), "off|123|FFCA28")
+		expect.equal(Override.Parse("off|123|FFCA28").Kind, "Off")
+		expect.equal(Override.Parse("off|junk").Kind, "Off")
+		expect.equal(Override.OptIn("off|123|FFCA28"), "123|FFCA28")
+		expect.equal(Override.OptIn("off"), nil)
+		expect.equal(Override.OptIn("off|junk"), nil)
+		expect.equal(Override.OptIn("123|FFCA28"), nil)
+	end,
 }

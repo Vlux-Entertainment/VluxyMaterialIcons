@@ -33,7 +33,7 @@ local vide = require("../Packages/vide")
 	.Apply () -> ()
 	.SetOverride (instances: { Instance }, kind: string, icon: string?, hex: string?) -> () -- kind is
 		"Auto", "Off" or "Custom"; for Custom a nil part keeps each one's own, "" sets none and
-		Override.THEME takes the theme's
+		Override.THEME takes the theme's; Auto on an opted-out item brings back its kept custom look
 	.Flush () -> () -- writes rule edits still waiting for the place
 	.Destroy () -> () -- flushes; call when the plugin unloads
 	.Say (text: string, renamed: boolean, undo: (() -> ())?) -> () -- set by a panel to show a short message;
@@ -397,7 +397,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 	--[[
 		Writes or clears the override of every folder and model given and restyles them with the theme
-		the place uses, as one undo step. Custom keeps each one's other part; from Auto or Off it is the theme's.
+		the place uses (none when no theme is applied), as one undo step. Custom keeps each one's other part; from Auto or Off it is the theme's.
 	]]
 	local function setOverride(instances: { Instance }, kind: string, icon: string?, hex: string?)
 		local targets: { Instance } = {}
@@ -414,12 +414,17 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 		local applied = store.Applied()
 
-		tint.Refresh(targets, if applied ~= "" then applied else store.Active(), function()
+		tint.Refresh(targets, if applied ~= "" then applied else "Default", function()
 			for _, instance in targets do
-				local value: string? = Override.Format(kind)
+				local current = instance:GetAttribute(Override.Attribute)
+				-- opting out keeps a custom look in the value, and opting back in brings it back
+				local value: string? = if kind == "Off"
+					then Override.OptOut(current)
+					elseif kind == "Auto" then Override.OptIn(current)
+					else nil
 
 				if kind == "Custom" then
-					local old = Override.Parse(instance:GetAttribute(Override.Attribute))
+					local old = Override.Parse(current)
 					local oldIcon, oldHex = old.Icon, old.Hex
 
 					if old.Kind ~= "Custom" then
@@ -441,13 +446,11 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 		say(
 			if kind == "Off"
-				then `Opted out {count}`
-				elseif
-					kind == "Custom"
-					and icon ~= Override.THEME
-					and hex ~= Override.THEME
-				then `Custom look on {count}`
-				else `Back to theme on {count}`
+				then `Styling off for {count}. Ctrl+Z undoes it`
+				elseif kind == "Auto" then `Styling on for {count}. Ctrl+Z undoes it`
+				elseif icon ~= Override.THEME and hex ~= Override.THEME then `Custom look on {count}. Ctrl+Z undoes it`
+				else `Back to theme on {count}. Ctrl+Z undoes it`,
+			false
 		)
 	end
 
