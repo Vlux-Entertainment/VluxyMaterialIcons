@@ -416,10 +416,12 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		end
 	end
 
-	--[[ @param list { Instance } -- sets Studio's selection from the tree, without scrolling to it ]]
+	--[[ @param list { Instance } -- sets Studio's selection from the tree and opens it, without scrolling to it ]]
 	local function selectRows(list: { Instance })
 		treeChangeAt = os.clock()
 		Selection:Set(list)
+		pending = table.clone(list)
+		revealPass()
 	end
 
 	--[[
