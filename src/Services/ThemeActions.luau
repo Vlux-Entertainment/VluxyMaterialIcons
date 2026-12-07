@@ -264,7 +264,9 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 			say(
 				if styled < 0
 					then "Apply stopped (see Output)"
-					else `Styled {styled} item{if styled == 1 then "" else "s"}`
+					elseif name == "Default" then "Cleared this plugin's icons and colours. Ctrl+Z undoes it"
+					elseif styled == 0 then "No folder or model names match this theme"
+					else `Styled {styled} item{if styled == 1 then "" else "s"}. Ctrl+Z undoes it`
 			)
 		end, function()
 			-- in the sweep's undo step, so one undo takes back the whole Apply. The theme is looked up

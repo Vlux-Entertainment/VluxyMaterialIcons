@@ -47,7 +47,7 @@ RuleList.KEY_SPAN = KEY_SPAN
 	@within RuleList
 	@param editors { RuleEditor } -- shown one after another in one list, such as yours then the theme's
 	@param openKey vide.Source<number> -- the key of the open rule; a key is editor * KEY_SPAN + index
-	@param quiet () -> boolean -- true hides "No rules yet", for a theme that has no rules by design
+	@param quiet () -> boolean -- true for "None": it has no rules, so the empty text explains what Apply does
 	@return { any } -- a search box and the rules; only the rows on screen are built
 ]=]
 local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> boolean): { any }
@@ -134,9 +134,21 @@ local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> bool
 			Hint.On("Search names, or type a folder name to find its rule"),
 			searchBox(query, "Search or type a folder name"),
 		}),
-		label("No rules yet", Style.TextFaint, function()
-			return #matching() == 0 and not quiet()
-		end),
+		label(
+			function()
+				if quiet() then
+					return "Clear removes every icon and colour this plugin set."
+				elseif total() == 0 then
+					return "No rules yet"
+				end
+
+				return `No rules match "{query()}"`
+			end,
+			Style.TextFaint,
+			function()
+				return #matching() == 0
+			end
+		),
 		create("Frame")({
 			Size = function()
 				local count = #matching()
