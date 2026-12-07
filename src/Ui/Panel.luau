@@ -2,8 +2,8 @@
 --# selene: allow(mixed_table)
 
 --[=[
-	The dock widget's contents: a top bar (new theme, settings), the theme list, and the picked
-	theme's rules. Click a theme to see its rules; Apply on the picked row styles the place. Built-in
+	The dock widget's contents: a top bar (Themes | Folders, new theme, settings), the theme list, and
+	the picked theme's rules, or the Folders page's tree. Click a theme to see its rules; Apply on the picked row styles the place. Built-in
 	and shared themes are read-only (Copy to edit). Folders and models selected in the Explorer get a
 	bar at the bottom to opt them out or give them a custom look. Explanations live in hover hints.
 
@@ -11,6 +11,7 @@
 ]=]
 
 local ColorWheel = require("./ColorWheel")
+local FolderTree = require("./FolderTree")
 local Hex = require("../Pure/Hex")
 local Hint = require("./Hint")
 local Icon = require("./Icons")
@@ -18,6 +19,7 @@ local IconPicker = require("./IconPicker")
 local Kit = require("./Kit")
 local Library = require("../Pure/Library")
 local Override = require("../Pure/Override")
+local PlaceTree = require("../Services/PlaceTree")
 local RuleEditor = require("./RuleEditor")
 local RuleList = require("./RuleList")
 local Rules = require("../Pure/Rules")
@@ -43,6 +45,8 @@ local BUTTON = Style.Button
 local BUTTON_GAP = Kit.ButtonGap
 local BUTTON_INSET = Style.ButtonInset
 local HEADER_HEIGHT = Kit.HeaderHeight
+local PAGES = { "Themes", "Folders" }
+local PAGE_TAB_WIDTH = 72
 local KEY_SPAN = RuleList.KEY_SPAN
 
 local corner = Kit.Corner
@@ -67,7 +71,13 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 	local settingsOpen = vide.source(false)
 	local openKey = vide.source(0)
 	local toast = vide.source("")
+	local page = vide.source(PAGES[1])
 	local scroller: ScrollingFrame? = nil
+
+	--[[ @return boolean -- whether the Themes page shows ]]
+	local function themesOn(): boolean
+		return page() == "Themes"
+	end
 
 	--[[ @return Themes.Theme?, boolean -- the picked theme, and whether it is read-only ]]
 	local function activeTheme(): (Themes.Theme?, boolean)
@@ -150,7 +160,46 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		end
 	end
 
-	--[[ @return Frame -- the top bar: title, new theme and settings ]]
+	--[[
+		@param name string
+		@param order number
+		@return TextButton -- one segment of the page toggle; the open one is filled and underlined
+	]]
+	local function pageTab(name: string, order: number): any
+		local function chosen(): boolean
+			return page() == name
+		end
+
+		return create("TextButton")({
+			Size = UDim2.new(0, PAGE_TAB_WIDTH, 1, 0),
+			BackgroundColor3 = HEADER,
+			BackgroundTransparency = function()
+				return if chosen() then 0 else 1
+			end,
+			AutoButtonColor = false,
+			Text = name,
+			TextColor3 = function()
+				return if chosen() then TEXT else FAINT
+			end,
+			TextSize = Style.Size.Body,
+			Font = Enum.Font.BuilderSansMedium,
+			LayoutOrder = order,
+			Activated = function()
+				page(name)
+			end,
+			corner(Style.Radius.S),
+			create("Frame")({
+				Size = UDim2.new(1, -2 * Style.Space.M, 0, 2),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 1),
+				BackgroundColor3 = ACCENT,
+				BorderSizePixel = 0,
+				Visible = chosen,
+			}),
+		})
+	end
+
+	--[[ @return Frame -- the top bar: the page toggle, new theme and settings ]]
 	local function header(): any
 		return create("Frame")({
 			Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
@@ -159,22 +208,20 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 			padding(Style.Space.M, 0),
 			divider(),
 			titleLine({
-				create("TextLabel")({
-					Size = UDim2.new(1, -80, 1, 0),
+				create("Frame")({
+					Size = UDim2.new(0, PAGE_TAB_WIDTH * #PAGES, 1, 0),
 					BackgroundTransparency = 1,
-					Text = "Themes",
-					TextColor3 = TEXT,
-					TextSize = Style.Size.Title,
-					Font = Enum.Font.BuilderSansBold,
-					TextXAlignment = Enum.TextXAlignment.Left,
+					list(0, true),
+					pageTab(PAGES[1], 1),
+					pageTab(PAGES[2], 2),
 				}),
-				rowButton("Add", BUTTON_INSET + BUTTON + BUTTON_GAP, true, function()
+				rowButton("Add", BUTTON_INSET + BUTTON + BUTTON_GAP, themesOn, function()
 					actions.MakeCustom(false)
 				end, "New empty theme (to build on one, Copy it instead)"),
 				rowButton(
 					"Settings",
 					BUTTON_INSET,
-					true,
+					themesOn,
 					function()
 						settingsOpen(not settingsOpen())
 					end,
@@ -235,6 +282,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				return UDim2.fromOffset(0, rulesTop())
 			end,
 			BackgroundTransparency = 1,
+			Visible = themesOn,
 			padding(Style.Space.M, 0),
 			create("UIListLayout")({
 				Padding = UDim.new(0, Style.Space.M),
@@ -314,7 +362,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 
 	--[[ @return number -- the height the selection bar takes at the bottom, 0 when it is hidden ]]
 	local function barSpace(): number
-		return if #selected() > 0 then barHeight() else 0
+		return if #selected() > 0 and themesOn() then barHeight() else 0
 	end
 
 	--[[
@@ -456,7 +504,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 			BackgroundColor3 = Style.Card,
 			BorderSizePixel = 0,
 			Visible = function()
-				return #selected() > 0
+				return #selected() > 0 and themesOn()
 			end,
 			vide.action(function(instance: Instance)
 				local bar = instance :: GuiObject
@@ -626,6 +674,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				end,
 				Position = UDim2.fromOffset(0, HEADER_HEIGHT),
 				BackgroundTransparency = 1,
+				Visible = themesOn,
 				BorderSizePixel = 0,
 				CanvasSize = UDim2.fromScale(0, 0),
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -659,6 +708,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					return UDim2.fromOffset(0, listTop())
 				end,
 				BackgroundTransparency = 1,
+				Visible = themesOn,
 				BorderSizePixel = 0,
 				CanvasSize = UDim2.fromScale(0, 0),
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -673,6 +723,20 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				list(Style.Space.S),
 				table.unpack(listParts),
 			}),
+			vide.show(function()
+				return page() == "Folders"
+			end, function()
+				local tree = PlaceTree.new()
+
+				vide.cleanup(tree.Destroy)
+
+				return Kit.Own(create("Frame")({
+					Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT),
+					Position = UDim2.fromOffset(0, HEADER_HEIGHT),
+					BackgroundTransparency = 1,
+					FolderTree(tree),
+				}))
+			end),
 			create("TextLabel")({
 				Size = UDim2.new(1, -Style.Space.M * 2, 0, Style.Height.Inline),
 				AnchorPoint = Vector2.new(0.5, 1),
