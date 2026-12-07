@@ -26,13 +26,14 @@ local vide = require("../Packages/vide")
 	.Apply (name: string, onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the
 		place now with the theme called `name` and calls back with how many got a rule (-1 when it stopped); `before` runs in
 		the sweep's undo step, before its writes. A later Apply's theme wins over an earlier one's.
-	.Refresh (instances: { Instance }, name: string, before: (() -> ())?) -> () -- restyles just these
-		with the theme called `name`, as one undo step; `before` runs in it, before its writes
+	.Refresh (instances: { Instance }, name: string, before: (() -> ())?) -> boolean -- restyles just these
+		with the theme called `name`, as one undo step; `before` runs in it, before its writes; false when
+		it was refused or stopped
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
 	Apply: (string, ((number) -> ())?, (() -> ())?) -> (),
-	Refresh: ({ Instance }, string, (() -> ())?) -> (),
+	Refresh: ({ Instance }, string, (() -> ())?) -> boolean,
 	Destroy: () -> (),
 }
 
@@ -390,6 +391,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 		end
 		local pick = picker(library, vide.untrack(store.Packages))
 		local targets: { Instance } = {}
+		local names: { string } = {}
 		local picks: { Rules.Rule | false } = {}
 		local styled = 0
 		local last = os.clock()
@@ -407,6 +409,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 					local rule = pick(instance)
 
 					table.insert(targets, instance)
+					table.insert(names, instance.Name)
 					table.insert(picks, rule)
 					styled += if rule then 1 else 0
 				end
@@ -419,6 +422,14 @@ function FolderTint.new(store: Store.Store): FolderTint
 		end
 
 		local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
+
+		if not recording then
+			error(
+				"Studio cannot start an undo step now (a play-test or another plugin); nothing was changed. Try Apply again",
+				0
+			)
+		end
+
 		local ok, err = pcall(function()
 			local queued = befores
 
@@ -431,8 +442,13 @@ function FolderTint.new(store: Store.Store): FolderTint
 			local looks: { [Rules.Rule]: Look } = {}
 
 			for index, instance in targets do
-				-- an override set while this pass yielded wins over the rule picked earlier
+				if not instance:IsDescendantOf(game) then
+					continue
+				end
+
+				-- an override set or a rename while this pass yielded wins over the rule picked earlier
 				local rule: Rules.Rule | false = if instance:GetAttribute(Override.Attribute) ~= nil
+						or instance.Name ~= names[index]
 					then pick(instance)
 					else picks[index]
 
@@ -442,10 +458,8 @@ function FolderTint.new(store: Store.Store): FolderTint
 			end
 		end)
 
-		if recording then
-			-- always Commit: Cancel would keep the partial changes but drop their undo step
-			ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
-		end
+		-- always Commit: Cancel would keep the partial changes but drop their undo step
+		ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 
 		if not ok then
 			error(`{err} (Ctrl+Z takes back what it changed)`, 0)
@@ -512,6 +526,15 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 			local pick = picker(library, vide.untrack(store.Packages))
 			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
+
+			if not recording then
+				warn(
+					"[VluxyMaterialIcons] Studio cannot start an undo step now (a play-test or another plugin); nothing was changed"
+				)
+
+				return false
+			end
+
 			local ok, err = pcall(function()
 				if before then
 					before()
@@ -526,13 +549,13 @@ function FolderTint.new(store: Store.Store): FolderTint
 				end
 			end)
 
-			if recording then
-				ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
-			end
+			ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 
 			if not ok then
 				warn(`[VluxyMaterialIcons] Change stopped: {err} (Ctrl+Z takes back what it changed)`)
 			end
+
+			return ok
 		end,
 		Destroy = function()
 			destroyed = true

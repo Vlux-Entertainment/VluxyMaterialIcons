@@ -115,7 +115,11 @@ function PlaceTree.new(): PlaceTree
 			if shown(child) then
 				-- an empty one counts as scanned, so it shows no arrow; `mark` rescans it if a child arrives
 				local node: Node = nodes[child]
-					or { Key = child, Path = {}, Children = if #child:GetChildren() == 0 then {} else nil }
+					or {
+						Key = child,
+						Path = {},
+						Children = if child:FindFirstChildWhichIsA("Instance") == nil then {} else nil,
+					}
 
 				node.Path = table.clone(path)
 				nodes[child] = node

@@ -23,10 +23,16 @@ local Rules = {}
 
 --[=[
 	@param text string -- what the user typed or what was saved
-	@return string? -- an rbxasset:// path as is, else the asset id's digits, else nil
+	@return string? -- an rbxasset:// path as is, else the asset id's digits, else nil. Accepted:
+		an rbxasset:// path, bare digits, rbxassetid://digits, a link with `id=digits`
+		(asset or rbxthumb), or a roblox.com store or library link ending in the id
 ]=]
 function Rules.CleanIcon(text: string): string?
-	return string.match(text, "^%s*(rbxasset://[%w_/%.@%-]+)%s*$") or string.match(text, "%d+")
+	return string.match(text, "^%s*(rbxasset://[%w_/%.@%-]+)%s*$")
+		or string.match(text, "^%s*(%d+)%s*$")
+		or string.match(text, "^%s*rbxassetid://(%d+)")
+		or string.match(text, "[?&]id=(%d+)")
+		or string.match(text, "roblox%.com/[%w/%-]-/(%d+)")
 end
 
 --[=[

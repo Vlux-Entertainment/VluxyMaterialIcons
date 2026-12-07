@@ -92,6 +92,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 	end
 
 	local renamedAt = -math.huge
+	local sayId = 0
 
 	--[[ Shows a short message at the bottom for at least 3 s (6 s with an Undo); one right after a rename joins it. ]]
 	local function say(text: string, renamed: boolean, onUndo: (() -> ())?)
@@ -100,10 +101,14 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		end
 
 		renamedAt = if renamed then os.clock() else -math.huge
+		sayId += 1
+
+		local id = sayId
+
 		toast(text)
 		undo(onUndo)
 		task.delay(if onUndo then 6 else 3, function()
-			if vide.untrack(toast) == text then
+			if sayId == id then
 				toast("")
 				undo(nil)
 			end

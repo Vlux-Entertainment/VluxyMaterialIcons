@@ -28,6 +28,19 @@ Custom and Off it also shows what the theme would give them.
 The panel follows Studio's Light or Dark theme when the plugin loads. After you switch the theme in Studio,
 the panel keeps its old look until Studio restarts.
 
+## Known limits
+
+- Apply writes every folder at once, so the first Apply in a very large place can pause Studio for a
+  second or two. Applying again only changes what differs.
+- Once the plugin styles a folder, Apply owns its icon. To keep an icon you set by hand, give the
+  folder a Custom look or turn it Off on the Folders page.
+- Team Create: shared themes and the applied theme live in one place setting. If you press Ctrl+Z on a
+  share after a teammate shared something, their change is undone too. Two teammates sharing at the
+  same moment, or sharing the same theme name, can hide one share; share again to fix it.
+- If Studio cannot start an undo step (a play-test runs or another plugin is busy), Apply, sharing and
+  the Folders page change nothing and say so. Try again.
+- The plugin does not load inside a play-test.
+
 ## Develop
 
 Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`. Build the plugin with

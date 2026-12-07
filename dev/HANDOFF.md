@@ -68,19 +68,23 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
    `ReplicatedStorage` attribute `VMI_Theme = "Light"`). No `UserInputService`: input in a dock widget
    does not reach it. Stage 6 hand-checks in the real widget: hint over a focused field, menu close
    (pane click, focus release), Light and Dark at Studio start, menu hover in Light.
-5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
-   Carry-overs: `renameNext` can stay set when theme search hides the new row; hand-test Escape on
-   the Folders right-click menu (Play mode eats Escape); `say` clears a toast by equal text, so two
-   same-name deletes inside 6 s end it early; Escape should cancel rename; owner decision: should
-   Undo after delete restore the place's shared copy (today it does not; the toast says to share again).
-   More from the stage 3 gate: prune dead instances from the Folders selection and pending reveals;
-   removing a hidden container (a Part holding folders) may leave stale rows; moves between folders;
-   the tree now lives while other pages show, so watch its cost in a big place; `Rules.CleanIcon`
-   matches digits unanchored.
-   From stage 4: the tree icon can differ from the pane's icon name (Swords: plain folder vs
-   folder-tools) - find out if it is a bug; Light toast is white on near-white; every Studio test
-   gets one Light pass on the changed screens.
+5. Robustness. Done (round 1): play data models load nothing; no write when no undo recording can
+   start; rename, delete and share are one undo step (`PlaceConfig.Batch`); `find` skips same-named
+   non-Configurations; toast timer clears only its own message; `CleanIcon` anchored; Apply skips
+   deleted and re-picks renamed instances; Escape cancels theme rename and a hidden new row no longer
+   grabs focus; big menus, ranges and reveals are capped or batched. Still for the hand check: Escape on
+   the Folders right-click menu (Play mode eats Escape); every Studio test gets one Light pass; Light
+   toast is white on near-white.
+   Stage 5 deferred: Swords pane-vs-tree icon (first check Packages folders or rules changed since
+   Apply, then label the pane "after Apply"); PlaceTree incremental rescans; unknown override values
+   from newer builds (keep `off`, `off|...` and `icon|RRGGBB` readable); search results keep a
+   destroyed folder's row, and the "N found" count, until the query changes when its root is collapsed;
+   stale rows after a hidden container is removed; tree cost in a big place;
+   owner decision: Undo after delete restores only the plugin copy (the toast says to share again).
 6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
+   Release blocker (owner hand check, real plugin in Edit mode; Studio MCP cannot click a dock
+   widget): rename an applied, shared custom theme, press Ctrl+Z once, and check the name and the
+   applied theme go back together in one step. Also hand-check every "Stage 6 hand-check" above.
 
 ## Assets
 
@@ -94,6 +98,8 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 - `IconTint` is Folder-only; only the hue is used; an untinted folder reads black (0, 0, 0).
 - `ChangeHistoryService` recordings: `Cancel` keeps the changes but drops the undo step, so the
   plugin always commits.
+- Apply's write phase never yields: one atomic undo step (lead decision, stage 5).
+- A nil `TryBeginRecording` means no write; `PlaceConfig.Batch` groups several config writes into one step.
 
 ## Next
 
@@ -101,11 +107,9 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 2. Commit a generator for the MaterialIcons/StandardColored rule rows under `dev/` (they were made
    by a throwaway script: extension `folderIcons.ts` names + Roblox extras).
 3. Known limits: Ctrl+Z of a delayed shared-theme write undoes the place copy only; two teammates
-   sharing one name at the same moment in Team Create can still write two entries; deleting or
-   renaming an applied shared theme makes two undo steps.
+   sharing one name at the same moment in Team Create can still write two entries.
 4. Follow-ups from the final gate: drop the unused `nameWords` parameter of `Rules.Match` once
-   callers stop passing it; specs for `Hex`, `Lists.Move/Remove` and Themes data sanity; consider not
-   loading the plugin in play-test data models (`RunService:IsRunning()`); confirm unmount destroys
+   callers stop passing it (`IconPicker` and `RuleList` still use it); specs for `Hex`, `Lists.Move/Remove` and Themes data sanity; confirm unmount destroys
    every UI connection; owner to judge the wally scope in `wally.toml` and the dev place details in
    `default.project.json` for a public repo.
 5. Ideas: toolbar icons; an icon picked from a folder's contents (all Sounds, all Scripts).
