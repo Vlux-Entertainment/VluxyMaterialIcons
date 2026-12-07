@@ -48,10 +48,10 @@ RuleList.KEY_SPAN = KEY_SPAN
 	@param editors { RuleEditor } -- shown one after another in one list, such as yours then the theme's
 	@param openKey vide.Source<number> -- the key of the open rule; a key is editor * KEY_SPAN + index
 	@param quiet () -> boolean -- true for "None": it has no rules, so the empty text explains what Apply does
+	@param query vide.Source<string> -- the search text; the caller owns it so it can clear it
 	@return { any } -- a search box and the rules; only the rows on screen are built
 ]=]
-local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> boolean): { any }
-	local query = vide.source("")
+local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> boolean, query: any): { any }
 	local openExtra = vide.source(0)
 	local viewTop = vide.source(0)
 	local viewHeight = vide.source(600)
@@ -124,7 +124,7 @@ local function ruleList(editors: { RuleEditor }, openKey: any, quiet: () -> bool
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Visible = function()
-				return total() > SEARCH_AFTER
+				return total() > SEARCH_AFTER or query() ~= ""
 			end,
 			create("UIListLayout")({}),
 			create("UIPadding")({

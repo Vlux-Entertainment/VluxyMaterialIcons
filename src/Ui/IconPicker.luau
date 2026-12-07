@@ -377,6 +377,25 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	local entries = vide.derive(function()
 		return entriesOf(tab())
 	end)
+
+	--[[ @return boolean -- whether the search is not an image id and no icon on this tab passes it ]]
+	local noMatch = vide.derive(function(): boolean
+		local typed = query()
+
+		if typed == "" or Rules.CleanIcon(typed) ~= nil then
+			return false
+		end
+
+		local typedWords = words()
+
+		for _, entry in entries() do
+			if shows(entry, typed, typedWords) then
+				return false
+			end
+		end
+
+		return true
+	end)
 	local tabs: { any } = { list(0, true) }
 
 	for order, name in TABS do
@@ -462,6 +481,20 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 					ImageColor3 = Style.TextFaint,
 				}),
 			}),
+		}),
+		create("TextLabel")({
+			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
+			BackgroundTransparency = 1,
+			Text = function()
+				return `No icons match "{query()}". Try another tab, or paste an image id.`
+			end,
+			TextColor3 = Style.TextFaint,
+			TextSize = Style.Size.Caption,
+			Font = Enum.Font.BuilderSans,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			LayoutOrder = nextOrder(),
+			Visible = noMatch,
 		}),
 		create("ScrollingFrame")({
 			Size = UDim2.new(1, 0, 0, GRID_HEIGHT),

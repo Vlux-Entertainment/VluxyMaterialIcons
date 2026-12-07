@@ -58,15 +58,19 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 
 0. Play-test harness. Done.
 1. Style rules (`dev/STYLE.md`), first run and navigation. Done.
-2. Themes flow: pick, preview, apply, edit rules, share. Carry-overs: clear the rules search when
-   the theme changes; custom rows have no Copy.
-3. Folders page: tree, properties pane, overrides.
+2. Themes flow. Done. Owner hand check: the armed-delete hint with a real mouse; the shared hint and
+   Reapply toast in a real place.
+3. Folders page: tree, properties pane, overrides. Add a Folders-search check to every play-test;
+   type `Kit.SearchBox`'s query as a source.
 4. Visual polish to the style rules; Studio light and dark themes; hover hints. Carry-overs: hover
    and focus states missing on rows, tabs and fields; blank swatch on an empty theme; long hints
-   cover controls.
+   cover controls; after a delete pick the neighbour row; the icon picker keeps a tall empty grid on
+   no match; the toast covers the last rule rows.
 5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
    Carry-overs: `renameNext` can stay set when theme search hides the new row; hand-test Escape on
-   the Folders right-click menu (Play mode eats Escape).
+   the Folders right-click menu (Play mode eats Escape); `say` clears a toast by equal text, so two
+   same-name deletes inside 6 s end it early; Escape should cancel rename; owner decision: should
+   Undo after delete restore the place's shared copy (today it does not; the toast says to share again).
 6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
 
 ## Assets

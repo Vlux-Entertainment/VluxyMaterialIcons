@@ -915,9 +915,13 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 			BackgroundTransparency = 1,
 			Kit.Padding(Style.Space.M, Style.Space.M),
 			Hint.On("Find folders and models by name (2 letters or more)"),
-			Kit.SearchBox(function(text: string)
+			Kit.SearchBox(function(text: string?): string
+				if text == nil then
+					return query()
+				end
 				query(text)
 				search(text)
+				return text
 			end, "Search folders and models"),
 		}),
 		create("TextLabel")({
