@@ -4,25 +4,21 @@
 --[=[
 	The dock widget's contents: a top bar (Themes | Folders, new theme, settings), the theme list, and
 	the picked theme's rules, or the Folders page's tree. Click a theme to see its rules; Apply on the picked row styles the place. Built-in
-	and shared themes are read-only (Copy to edit). Folders and models selected in the Explorer get a
-	bar at the bottom to opt them out or give them a custom look. Explanations live in hover hints.
+	and shared themes are read-only (Copy to edit). The Folders page sets one folder's or model's own
+	look. Explanations live in hover hints.
 
 	@class Panel
 ]=]
 
-local ColorWheel = require("./ColorWheel")
 local FolderTree = require("./FolderTree")
-local Hex = require("../Pure/Hex")
 local Hint = require("./Hint")
 local Icon = require("./Icons")
-local IconPicker = require("./IconPicker")
 local Kit = require("./Kit")
 local Library = require("../Pure/Library")
-local Override = require("../Pure/Override")
+local OverridePane = require("./OverridePane")
 local PlaceTree = require("../Services/PlaceTree")
 local RuleEditor = require("./RuleEditor")
 local RuleList = require("./RuleList")
-local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
 local Style = require("./Style")
 local Text = require("../Pure/Text")
@@ -32,7 +28,6 @@ local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
-local Selection = game:GetService("Selection")
 
 local BACKGROUND = Style.Background
 local HEADER = Style.Header
@@ -72,6 +67,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 	local openKey = vide.source(0)
 	local toast = vide.source("")
 	local page = vide.source(PAGES[1])
+	local paneHeight = vide.source(0)
 	local scroller: ScrollingFrame? = nil
 
 	--[[ @return boolean -- whether the Themes page shows ]]
@@ -355,303 +351,10 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		})
 	end
 
-	local selected = vide.source({} :: { Instance })
-	local barHeight = vide.source(0)
-	local pickingIcon = vide.source(false)
-	local pickingColor = vide.source(false)
-
-	--[[ @return number -- the height the selection bar takes at the bottom, 0 when it is hidden ]]
-	local function barSpace(): number
-		return if #selected() > 0 and themesOn() then barHeight() else 0
-	end
-
-	--[[
-		Follows the folders and models selected in the Explorer, and their overrides, into `selected`,
-		at most once a frame. Its connections end with the current vide scope.
-	]]
-	local function trackSelection()
-		local watched: { RBXScriptConnection } = {}
-		local queued = false
-		local moved = false
-		local live = true
-		local queue: () -> ()
-
-		--[[ Reads the selection again and watches each folder's and model's override. ]]
-		local function update()
-			queued = false
-
-			if not live then
-				return
-			end
-
-			for _, connection in watched do
-				connection:Disconnect()
-			end
-
-			table.clear(watched)
-
-			local found = {}
-
-			for _, instance in Selection:Get() do
-				if instance:IsA("Folder") or instance:IsA("Model") then
-					table.insert(found, instance)
-					table.insert(watched, instance:GetAttributeChangedSignal(Override.Attribute):Connect(queue))
-				end
-			end
-
-			if moved then
-				-- a new selection starts with the picker and the wheel closed
-				moved = false
-				pickingIcon(false)
-				pickingColor(false)
-			end
-
-			selected(found)
-		end
-
-		--[[ Asks for one update on the next frame, however many changes come in before it. ]]
-		function queue()
-			if not queued then
-				queued = true
-				task.delay(0, update)
-			end
-		end
-
-		local changed = Selection.SelectionChanged:Connect(function()
-			moved = true
-			queue()
-		end)
-
-		vide.cleanup(function()
-			live = false
-			changed:Disconnect()
-
-			for _, connection in watched do
-				connection:Disconnect()
-			end
-		end)
-
-		update()
-	end
-
-	--[[ @return Override.Override? -- the selection's common override; nil when they differ in kind ]]
-	local function common(): Override.Override?
-		local first: Override.Override? = nil
-
-		for _, instance in selected() do
-			local override = Override.Parse(instance:GetAttribute(Override.Attribute))
-
-			if not first then
-				first = override
-			elseif override.Kind ~= first.Kind then
-				return nil
-			end
-		end
-
-		return first
-	end
-
-	--[[ Sets the override of everything selected. ]]
-	local function setOverride(kind: string, icon: string?, hex: string?)
-		actions.SetOverride(vide.untrack(selected), kind, icon, hex)
-	end
-
-	--[[ @return Frame -- the selection bar: how many are selected, Auto / Custom / Opt out, and the custom look ]]
-	local function selectionBar(): any
-		--[[ @return TextButton -- one segment of the Auto / Custom / Opt out control ]]
-		local function segment(kind: string, text: string, hint: string): any
-			local function on(): boolean
-				local now = common()
-
-				return now ~= nil and now.Kind == kind
-			end
-
-			return Kit.Button({
-				Text = text,
-				Hint = hint,
-				Width = Style.ApplyWidth,
-				Color = function()
-					return if on() then Style.AccentStrong else HEADER
-				end,
-				TextColor = function()
-					return if on() then Style.White else DIM
-				end,
-				Activated = function()
-					setOverride(kind)
-				end,
-			})
-		end
-
-		--[[ @return string? -- the common custom icon shown in the bar ]]
-		local function icon(): string?
-			local now = common()
-
-			return if now then now.Icon else nil
-		end
-
-		--[[ @return string? -- the common custom tint shown in the bar ]]
-		local function hex(): string?
-			local now = common()
-
-			return if now then now.Hex else nil
-		end
-
-		return create("Frame")({
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			BackgroundColor3 = Style.Card,
-			BorderSizePixel = 0,
-			Visible = function()
-				return #selected() > 0 and themesOn()
-			end,
-			vide.action(function(instance: Instance)
-				local bar = instance :: GuiObject
-
-				local function update()
-					barHeight(bar.AbsoluteSize.Y)
-				end
-
-				bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-				update()
-			end),
-			create("Frame")({
-				Size = UDim2.new(1, 0, 0, 1),
-				BackgroundColor3 = Style.Divider,
-				BorderSizePixel = 0,
-			}),
-			create("Frame")({
-				Size = UDim2.fromScale(1, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				padding(Style.Space.M, Style.Space.M),
-				list(Style.Space.S),
-				create("TextLabel")({
-					Size = UDim2.new(1, 0, 0, 18),
-					BackgroundTransparency = 1,
-					Text = function()
-						local count = 0
-						local models = false
-
-						for _, instance in selected() do
-							count += 1
-							models = models or instance:IsA("Model")
-						end
-
-						return `{count} {if models then "item" else "folder"}{if count == 1 then "" else "s"} selected`
-					end,
-					TextColor3 = DIM,
-					TextSize = Style.Size.Body,
-					Font = Enum.Font.BuilderSansMedium,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					LayoutOrder = Kit.NextOrder(),
-				}),
-				Kit.Strip({
-					segment("Auto", "Auto", "Use the theme"),
-					segment("Custom", "Custom", "Give these their own icon or colour"),
-					segment("Off", "Opt out", "Apply never changes these"),
-				}),
-				vide.show(function()
-					local now = common()
-
-					return now ~= nil and now.Kind == "Custom"
-				end, function()
-					return Kit.Own(create("Frame")({
-						Size = UDim2.fromScale(1, 0),
-						AutomaticSize = Enum.AutomaticSize.Y,
-						BackgroundTransparency = 1,
-						LayoutOrder = Kit.NextOrder(),
-						list(Style.Space.S),
-						Kit.Strip({
-							Kit.FieldLabel("Icon"),
-							create("TextButton")({
-								Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-								BackgroundColor3 = FIELD,
-								Text = "",
-								LayoutOrder = Kit.NextOrder(),
-								Activated = function()
-									pickingColor(false)
-									pickingIcon(not pickingIcon())
-								end,
-								Hint.On("Pick an icon for these"),
-								corner(Style.Radius.S),
-								Kit.Stroke(function()
-									return if pickingIcon() then ACCENT else Style.InputStroke
-								end),
-								create("ImageLabel")({
-									Size = UDim2.fromScale(1, 1),
-									BackgroundTransparency = 1,
-									Image = function()
-										local id = icon()
-
-										return if id then Rules.IconUri(id) else ""
-									end,
-								}),
-							}),
-							Kit.FieldLabel("Colour"),
-							create("TextButton")({
-								Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-								BackgroundColor3 = function()
-									return Color3.fromRGB(Hex.ToRgb(hex() or "2A2C32"))
-								end,
-								Text = "",
-								LayoutOrder = Kit.NextOrder(),
-								Activated = function()
-									pickingIcon(false)
-									pickingColor(not pickingColor())
-								end,
-								Hint.On("Pick a colour for these"),
-								corner(Style.Radius.S),
-								Kit.Stroke(function()
-									return if pickingColor() then ACCENT else Style.InputStroke
-								end),
-							}),
-							Kit.Field(
-								function()
-									local now = hex()
-
-									return if now then "#" .. now else "none"
-								end,
-								Style.HexWidth,
-								function(text)
-									local parsed = Hex.Parse(text)
-									local cleared = string.match(text, "^%s*$") ~= nil or string.lower(text) == "none"
-
-									-- focus leaving without a change writes nothing, so it adds no undo step
-									if parsed and parsed ~= vide.untrack(hex) then
-										setOverride("Custom", nil, parsed)
-									elseif cleared and vide.untrack(hex) ~= nil then
-										setOverride("Custom", nil, "")
-									end
-								end
-							),
-						}),
-						vide.show(pickingIcon, function()
-							return Kit.Own(IconPicker(icon, function(id: string?)
-								setOverride("Custom", id or "")
-								pickingIcon(false)
-							end))
-						end),
-						vide.show(pickingColor, function()
-							return Kit.Own(ColorWheel(function()
-								return hex() or "FFFFFF"
-							end, function(picked)
-								setOverride("Custom", nil, picked)
-							end, Kit.NextOrder()))
-						end),
-					}))
-				end),
-			}),
-		})
-	end
-
 	--[[ @return Frame -- the whole panel: top bar, themes, rules header, rules and the message toast ]]
 	local function ui(): any
 		local listParts = RuleList.Build({ themeEditor }, openKey, noneOn)
 		local search = table.remove(listParts, 1)
-
-		trackSelection()
 
 		return Kit.Own(create("Frame")({
 			Size = UDim2.fromScale(1, 1),
@@ -702,7 +405,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					scroller = instance :: ScrollingFrame
 				end),
 				Size = function()
-					return UDim2.new(1, 0, 1, -listTop() - barSpace())
+					return UDim2.new(1, 0, 1, -listTop())
 				end,
 				Position = function()
 					return UDim2.fromOffset(0, listTop())
@@ -734,14 +437,21 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT),
 					Position = UDim2.fromOffset(0, HEADER_HEIGHT),
 					BackgroundTransparency = 1,
-					FolderTree(tree),
+					create("Frame")({
+						Size = function()
+							return UDim2.new(1, 0, 1, -paneHeight())
+						end,
+						BackgroundTransparency = 1,
+						FolderTree(tree),
+					}),
+					OverridePane(store, actions, paneHeight),
 				}))
 			end),
 			create("TextLabel")({
 				Size = UDim2.new(1, -Style.Space.M * 2, 0, Style.Height.Inline),
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = function()
-					return UDim2.new(0.5, 0, 1, -Style.Space.M - barSpace())
+					return UDim2.new(0.5, 0, 1, -Style.Space.M - (if themesOn() then 0 else paneHeight()))
 				end,
 				Visible = function()
 					return toast() ~= ""
@@ -755,7 +465,6 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				corner(Style.Radius.M),
 				create("UIStroke")({ Color = Style.TooltipStroke }),
 			}),
-			selectionBar(),
 			Hint.Layer(),
 		}))
 	end
