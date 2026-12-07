@@ -3,33 +3,59 @@
 A Roblox Studio plugin by Vlux Entertainment that gives your folders and models Explorer icons and
 colours based on their names, like the Material Icon Theme does in VS Code.
 
-## Use
+## Install
 
-1. Open the panel from the toolbar.
-2. Pick a theme: **Material Icons** (folder icons), **Standard Colored** (colours only) or your own.
-3. Press **Apply**. Every folder and model in the place is styled at once, as one undo step.
-   Apply again after you add or rename folders; nothing runs in the background.
+- **Creator Store:** link to come once published. Click **Get**, then find it under Studio's Plugins tab.
+- **From a file:** download `VluxyMaterialIcons.rbxmx` from the
+  [latest release](https://github.com/Vlux-Entertainment/VluxyMaterialIcons/releases/latest) and put it
+  in Studio's Plugins folder (Plugins tab, then Plugins Folder). Restart Studio.
 
-**None** removes everything the plugin set. Icons are saved in the place, so your whole team sees
+## First use
+
+1. Click **Material Icons** in the Plugins toolbar to open the panel.
+2. Pick a theme: **Material Icons** (folder icons and colours), **Standard Colored** (colours only) or
+   one of your own.
+3. Press **Apply** (in the panel or on the toolbar). Every folder and model in the place is styled at
+   once.
+4. Do not like it? Press **Ctrl+Z**. One Apply is one undo step.
+
+Apply again after you add or rename folders; nothing runs in the background. To remove everything the
+plugin set, pick **None** and press **Clear**. Icons are saved in the place, so your whole team sees
 them.
+
+## Settings
+
+Open it with the gear. **Style inside packages** is off by default, so Apply skips Wally `Packages`,
+`_Index` and Roblox packages.
 
 ## Your own themes
 
-Copy a built-in theme to edit it. A rule lists names (matched as whole words, so `SoundEffects`
-matches "sound"), a colour and an icon; the first matching rule wins. Share a theme to make it
-available to everyone who opens the place.
+Press **Duplicate** on a theme to make an editable copy. A rule has names, a colour and an icon. Names
+match whole words, so `SoundEffects` matches "sound". The first matching rule wins.
 
-To make an exception, open the **Folders** page (top bar). It shows the place's folders and models
-under each service, with search; it has its own selection and never changes the Explorer's. With folders or
-models selected, the pane under the tree sets them to **Off** so Apply never changes them,
-**Custom** to give them their own icon or colour, or **Auto** to hand them back to the theme. On
-Custom and Off it also shows what the theme would give them.
+## Folders page
 
-The panel follows Studio's Light or Dark theme when the plugin loads. After you switch the theme in Studio,
-the panel keeps its old look until Studio restarts.
+Open **Folders** in the top bar to change single folders or models. Select them in the tree (it has
+its own selection and does not change the Explorer's). Then use the pane below:
+
+- **Icon** and **Colour**: give them their own look. Without one, the theme decides.
+- **Styled**: untick it and Apply never changes them.
+
+The pane also shows what the theme would give. Ctrl+Z undoes each change.
+
+## Share with your team
+
+Press **Share** on a theme. Everyone who opens the place sees it as "From place" (read-only). Edits to
+a shared theme reach your team as you make them. Press **Share** again to stop.
+
+## Light and Dark
+
+The panel matches Studio's theme when the plugin loads. If you switch Studio's theme, restart Studio to
+update the panel.
 
 ## Known limits
 
+- Colours work on Folders only. Models get an icon but no colour (a Roblox limit).
 - Apply writes every folder at once, so the first Apply in a very large place can pause Studio for a
   second or two. Applying again only changes what differs.
 - Once the plugin styles a folder, Apply owns its icon. To keep an icon you set by hand, give the
@@ -41,10 +67,19 @@ the panel keeps its old look until Studio restarts.
   the Folders page change nothing and say so. Try again.
 - The plugin does not load inside a play-test.
 
-## Develop
+## Contributing
 
-Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`. Build the plugin with
-`npm run plugin:build`.
+1. Install the pinned tools: `rokit install`.
+2. Install packages and types: `npm run packages:refresh`.
+3. Check everything (format, lint, tests, builds, types): `npm run verify`. It must pass before a PR.
+4. Try the panel without installing: `rojo serve`, connect Studio, press Play. The dev harness
+   (`dev/Preview.client.luau`) shows the panel with Apply stubbed out. Set the ReplicatedStorage
+   attribute `VMI_Theme = "Light"` to see the Light look. `servePlaceIds` in `default.project.json`
+   limits `rojo serve` to the owner's place; remove it locally.
+5. Install your build into Studio: `npm run plugin:build`. Make a release file in the repo folder:
+   `npm run plugin:file`.
+
+Code rules are in `CLAUDE.md`. Send changes as a pull request to `main`.
 
 ## License
 

@@ -9,7 +9,7 @@ You gather outside references for one job in the VluxyMaterialIcons repo (a Robl
 over as a short notes file. Another agent does the actual work from your notes, so they must be complete
 enough that it never needs the web itself.
 
-- Write to the path the brief gives (usually `docs/agents/handoffs/<job>-notes.md`); never edit other files,
+- Write to the path the brief gives (usually `dev/notes/<job>-notes.md`); never edit other files,
   never touch git or Roblox Studio.
 - Give the exact facts asked for, with the URL for each, in your own words. Don't paste long passages.
 - Keep the notes under about 60 lines. Facts over prose. Say plainly what you couldn't find.

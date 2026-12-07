@@ -2,9 +2,8 @@
 
 ## State
 
-Branch `feat/ui-tabs` (2026-12-06): UX (6 rounds), UI cleanup (3 rounds) and backend cleanup
-(2 rounds) are done, each round reviewed by three Opus agents, built, and tested in Studio; a
-Fable agent approved every phase change. `npm run verify` is green. Ready for the PR to `main`.
+Release plan stages 0-5 are merged. Stage 6 (release prep: README, install steps, plugin file
+script) is in progress. `npm run verify` is green.
 
 How it works now:
 
@@ -88,7 +87,8 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 
 ## Assets
 
-- `assets/icon.png`: plugin icon (not uploaded yet, so toolbar buttons have no icon).
+- `assets/icon.png`: plugin icon, uploaded to the Vlux group as `rbxassetid://71315213123814`
+  (both toolbar buttons; moderation was "Reviewing" on 2026-12-07).
 - `assets/folders/`: the Material Icon Theme folder PNGs (MIT, licence beside them), uploaded as
   Image assets to the Vlux group; ids live in `src/Pure/Themes.luau`.
 

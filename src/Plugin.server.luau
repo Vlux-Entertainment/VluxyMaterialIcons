@@ -28,14 +28,16 @@ if not RunService:IsStudio() or RunService:IsRunning() then
 end
 
 local WIDGET_ID = "VluxyMaterialIcons_main"
+-- assets/icon.png, uploaded to the Vlux group
+local ICON = "rbxassetid://71315213123814"
 
 local trove = Trove.new()
 local toolbar = plugin:CreateToolbar("VluxyMaterialIcons")
-local button = toolbar:CreateButton("VluxyMaterialIcons", "Open the icon rules", "", "Material Icons")
+local button = toolbar:CreateButton("VluxyMaterialIcons", "Open the icon rules", ICON, "Material Icons")
 
 --[[ Every button is made before the dock widget below, which yields, so Studio lists all of them. ]]
 local applyButton =
-	toolbar:CreateButton("VluxyMaterialIcons_Apply", "Apply the picked theme to every folder and model", "", "Apply")
+	toolbar:CreateButton("VluxyMaterialIcons_Apply", "Apply the picked theme to every folder and model", ICON, "Apply")
 
 button.ClickableWhenViewportHidden = true
 applyButton.ClickableWhenViewportHidden = true
