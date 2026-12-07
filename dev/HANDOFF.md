@@ -18,12 +18,12 @@ How it works now:
 - Each styled instance keeps its previous look in one attribute, `VluxyMaterialIcons_Prev`
   (`""` = no icon and no tint, else `icon|RRGGBB`). Re-applying the same theme writes nothing.
 - Overrides: `VluxyMaterialIcons_Override` on a folder or model (`Pure/Override`): absent = Auto
-  (the theme decides), `"off"` = opt out (released like Default), `"icon|RRGGBB"` = custom look
+  (the theme decides), `"off"` = opt out (released like Default; `"off|icon|RRGGBB"` also keeps the custom look for when it is turned back on), `"icon|RRGGBB"` = custom look
   (either part may be empty); junk counts as Auto. Set from the Folders page's properties pane
   (`Ui/OverridePane`, follows the Folders page's own selection; drag its top edge to resize, the size is saved) through `ThemeActions.SetOverride`,
   which restyles just those via `FolderTint.Refresh` in one undo step; a mixed selection gets only
   the changed part. The pane hides Colour unless a Folder is selected (IconTint is Folder-only) and
-  shows "Theme gives" (`Library.Match` on the applied, else picked, theme) for Custom and Off.
+  shows "Theme gives" (`Library.Match` on the applied theme; none when no theme is applied) for Custom and Off.
 - Folders page: header toggle `Themes | Folders`. `Ui/FolderTree` shows the roots Apply sweeps,
   folders and models only, windowed rows, lazy budgeted scans (`Services/PlaceTree`,
   `Pure/Tree`), search, and its own selection (never Studio's Selection); it writes nothing itself.
@@ -60,17 +60,23 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 1. Style rules (`dev/STYLE.md`), first run and navigation. Done.
 2. Themes flow. Done. Owner hand check: the armed-delete hint with a real mouse; the shared hint and
    Reapply toast in a real place.
-3. Folders page: tree, properties pane, overrides. Add a Folders-search check to every play-test;
-   type `Kit.SearchBox`'s query as a source.
+3. Folders page. Done. Opt-out keeps the custom look (`off|icon|hex`); override toasts say
+   "Ctrl+Z undoes it" (no Undo button: it could not be proven through Studio MCP). Stage 6 must
+   hand-test Ctrl+Z and the "Custom" tag hint in the real plugin.
 4. Visual polish to the style rules; Studio light and dark themes; hover hints. Carry-overs: hover
    and focus states missing on rows, tabs and fields; blank swatch on an empty theme; long hints
    cover controls; after a delete pick the neighbour row; the icon picker keeps a tall empty grid on
-   no match; the toast covers the last rule rows.
+   no match; the toast covers the last rule rows; Folders toast placement; icon picker clipped at the
+   panel bottom; the search hint covers the tab bar; menu trims.
 5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
    Carry-overs: `renameNext` can stay set when theme search hides the new row; hand-test Escape on
    the Folders right-click menu (Play mode eats Escape); `say` clears a toast by equal text, so two
    same-name deletes inside 6 s end it early; Escape should cancel rename; owner decision: should
    Undo after delete restore the place's shared copy (today it does not; the toast says to share again).
+   More from the stage 3 gate: prune dead instances from the Folders selection and pending reveals;
+   removing a hidden container (a Part holding folders) may leave stale rows; moves between folders;
+   the tree now lives while other pages show, so watch its cost in a big place; `Rules.CleanIcon`
+   matches digits unanchored.
 6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
 
 ## Assets

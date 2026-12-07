@@ -44,7 +44,7 @@ local MENU_Z = 10
 local GLYPHS = { Custom = "Edit", Off = "Block" }
 local GLYPH_HINTS = {
 	Custom = "Custom: its own icon or colour",
-	Off = "Opted out: Apply never changes it",
+	Off = "Styling off: keeps Studio's icon",
 }
 
 local classIcons: { [string]: string } = {}
@@ -149,7 +149,14 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 	local query = vide.source("")
 	local hits = vide.source({} :: { Row })
 	local scanning = vide.source(false)
-	local selected = vide.source({} :: { [Instance]: boolean })
+	local seeded: { [Instance]: boolean } = {}
+
+	-- the page's selection outlives this view, so a tab switch shows it highlighted again
+	for _, instance in vide.untrack(picked) do
+		seeded[instance] = true
+	end
+
+	local selected = vide.source(seeded)
 	local viewTop = vide.source(0)
 	local viewHeight = vide.source(600)
 	local live = true
@@ -263,6 +270,15 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		end)
 	end
 
+	-- each change of the typed text starts a new search
+	vide.effect(function()
+		local text = query()
+
+		vide.untrack(function()
+			search(text)
+		end)
+	end)
+
 	--[[ @param list { Instance } -- becomes the page's selection and the highlighted rows ]]
 	local function setPicked(list: { Instance })
 		local set = {}
@@ -345,6 +361,12 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 			setPicked(list)
 		else
 			setPicked({ instance })
+
+			-- a search hit opens its folders in the tree, so it is still there once the search is cleared
+			if vide.untrack(searching) then
+				pending = { instance }
+				revealPass()
+			end
 		end
 
 		anchor = instance
@@ -915,14 +937,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 			BackgroundTransparency = 1,
 			Kit.Padding(Style.Space.M, Style.Space.M),
 			Hint.On("Find folders and models by name (2 letters or more)"),
-			Kit.SearchBox(function(text: string?): string
-				if text == nil then
-					return query()
-				end
-				query(text)
-				search(text)
-				return text
-			end, "Search folders and models"),
+			Kit.SearchBox(query, "Search folders and models"),
 		}),
 		create("TextLabel")({
 			Size = UDim2.new(1, -Style.Space.M * 2, 0, STATUS_HEIGHT),

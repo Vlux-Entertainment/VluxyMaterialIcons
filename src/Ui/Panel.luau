@@ -361,6 +361,12 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		local listParts = RuleList.Build({ themeEditor }, openKey, noneOn, ruleQuery)
 		local search = table.remove(listParts, 1)
 
+		-- the Folders page's tree and selection outlive the page, so a tab switch keeps them
+		local tree = PlaceTree.new()
+		local picked = vide.source({} :: { Instance })
+
+		vide.cleanup(tree.Destroy)
+
 		return Kit.Own(create("Frame")({
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = BACKGROUND,
@@ -443,11 +449,6 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 			vide.show(function()
 				return page() == "Folders"
 			end, function()
-				local tree = PlaceTree.new()
-				local picked = vide.source({} :: { Instance })
-
-				vide.cleanup(tree.Destroy)
-
 				return Kit.Own(create("Frame")({
 					Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT),
 					Position = UDim2.fromOffset(0, HEADER_HEIGHT),

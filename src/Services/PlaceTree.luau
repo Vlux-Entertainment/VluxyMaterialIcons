@@ -55,6 +55,8 @@ end
 function PlaceTree.new(): PlaceTree
 	local nodes: { [Instance]: Node } = {}
 	local owner: { [Instance]: Instance } = {}
+	-- the scanned node each shown instance was listed under, found again after its Parent is gone
+	local listedIn: { [Instance]: Node } = {}
 	local roots: { Node } = {}
 	local expanded: { [Instance]: boolean } = {}
 	local openCount: { [Instance]: number } = {}
@@ -111,7 +113,9 @@ function PlaceTree.new(): PlaceTree
 			end
 
 			if shown(child) then
-				local node: Node = nodes[child] or { Key = child, Path = {}, Children = nil }
+				-- an empty one counts as scanned, so it shows no arrow; `mark` rescans it if a child arrives
+				local node: Node = nodes[child]
+					or { Key = child, Path = {}, Children = if #child:GetChildren() == 0 then {} else nil }
 
 				node.Path = table.clone(path)
 				nodes[child] = node
@@ -154,8 +158,13 @@ function PlaceTree.new(): PlaceTree
 					if not key:IsDescendantOf(node.Key) then
 						nodes[key] = nil
 						owner[key] = nil
+						listedIn[key] = nil
 						table.remove(children, index)
 					end
+				end
+
+				for _, child in children do
+					listedIn[child.Key] = node
 				end
 
 				node.Children = children
@@ -227,6 +236,7 @@ function PlaceTree.new(): PlaceTree
 			if at == root and key ~= root then
 				nodes[key] = nil
 				owner[key] = nil
+				listedIn[key] = nil
 				expanded[key] = nil
 			end
 		end
@@ -274,7 +284,15 @@ function PlaceTree.new(): PlaceTree
 					return
 				end
 
-				mark(instance)
+				-- with deferred signals the Parent is already nil, so rescan the node it was listed under
+				local parentNode = listedIn[instance]
+
+				if parentNode then
+					listedIn[instance] = nil
+					enqueue(parentNode)
+				else
+					mark(instance)
+				end
 
 				if nodes[instance] then
 					nodes[instance] = nil
@@ -342,6 +360,7 @@ function PlaceTree.new(): PlaceTree
 			table.clear(listeners)
 			table.clear(nodes)
 			table.clear(owner)
+			table.clear(listedIn)
 			table.clear(queue)
 			table.clear(queued)
 		end,
