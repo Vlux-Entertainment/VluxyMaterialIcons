@@ -7,6 +7,6 @@
     "verify:fix": "node Commands/Verify.mjs --fix",
     "test": "lune run tests/runner",
     "packages:refresh": "node Commands/RefreshPackages.mjs",
-    "plugin:build": "rojo build plugin.project.json --plugin VluxyMaterialIcons.rbxm"
+    "plugin:build": "rojo build plugin.project.json --plugin VluxyMaterialIcons.rbxmx"
   }
 }

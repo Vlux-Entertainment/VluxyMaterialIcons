@@ -2,16 +2,17 @@
 
 --[[
 	Entry point of the VluxyMaterialIcons plugin. It adds the toolbar buttons and the settings widget,
-	starts the tint service, and cleans everything up when the plugin unloads.
+	makes the tint service, and cleans everything up when the plugin unloads.
 ]]
 
 local RunService = game:GetService("RunService")
 
 local FolderTint = require("./Services/FolderTint")
 local Panel = require("./Ui/Panel")
+local PlaceConfig = require("./Services/PlaceConfig")
 local Store = require("./State/Store")
+local ThemeActions = require("./Services/ThemeActions")
 local Trove = require("./Packages/Trove")
-local vide = require("./Packages/vide")
 
 if not RunService:IsStudio() then
 	return
@@ -24,24 +25,30 @@ local toolbar = plugin:CreateToolbar("VluxyMaterialIcons")
 local button = toolbar:CreateButton("VluxyMaterialIcons", "Open the icon rules", "", "Material Icons")
 
 --[[ Every button is made before the dock widget below, which yields, so Studio lists all of them. ]]
-local tintButton = toolbar:CreateButton("VluxyMaterialIcons_Tint", "Icons and tints on or off", "", "On/Off")
-local reapplyButton =
-	toolbar:CreateButton("VluxyMaterialIcons_Reapply", "Update every folder and model again", "", "Reapply")
+local applyButton =
+	toolbar:CreateButton("VluxyMaterialIcons_Apply", "Apply the picked theme to every folder and model", "", "Apply")
 
 button.ClickableWhenViewportHidden = true
-tintButton.ClickableWhenViewportHidden = true
-reapplyButton.ClickableWhenViewportHidden = true
+applyButton.ClickableWhenViewportHidden = true
 
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, false, 340, 600, 280, 300)
 local widget = plugin:CreateDockWidgetPluginGuiAsync(WIDGET_ID, info)
 
 widget.Title = "Vluxy Material Icons"
+widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local store = Store.new(plugin)
 local tint = FolderTint.new(store)
 
 trove:Add(tint.Destroy)
-trove:Add(Panel(store, widget))
+local place = PlaceConfig.new(store)
+
+trove:Add(place.Destroy)
+local actions = ThemeActions.new(store, place, tint)
+
+-- writes rule edits still waiting for the place when the plugin unloads
+trove:Add(actions.Destroy)
+trove:Add(Panel(store, actions, widget))
 
 trove:Connect(button.Click, function()
 	widget.Enabled = not widget.Enabled
@@ -51,15 +58,7 @@ trove:Connect(widget:GetPropertyChangedSignal("Enabled"), function()
 end)
 button:SetActive(widget.Enabled)
 
-trove:Connect(tintButton.Click, function()
-	tint.Enabled(not vide.untrack(tint.Enabled))
-end)
-trove:Connect(reapplyButton.Click, tint.Reapply)
-trove:Add(vide.root(function()
-	vide.effect(function()
-		tintButton:SetActive(tint.Enabled())
-	end)
-end))
+trove:Connect(applyButton.Click, actions.Apply)
 
 plugin.Unloading:Once(function()
 	trove:Destroy()

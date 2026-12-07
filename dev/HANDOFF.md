@@ -2,30 +2,62 @@
 
 ## State
 
-Started 2026-12-06 from the FolderThemes scaffold (a local-only experiment, left untouched).
-`npm run verify` is green. Never tried in Studio.
+Branch `feat/ui-tabs` (2026-12-06): UX (6 rounds), UI cleanup (3 rounds) and backend cleanup
+(2 rounds) are done, each round reviewed by three Opus agents, built, and tested in Studio; a
+Fable agent approved every phase change. `npm run verify` is green. Ready for the PR to `main`.
 
-Built:
+How it works now:
 
-- `src/Pure/Rules.luau`: a rule has Text, Mode, CaseSensitive, Hex (tint) and an optional Icon
-  (image asset id, digits). `Rules.Match` returns the winning rule.
-- `src/Pure/Library.luau`: `Library.Match` asks the user's rules first, then the active theme.
-- `src/Services/FolderTint.luau`: sweeps Folders and Models. Folders get `IconTint`; a rule with an
-  Icon sets `ExplorerIconContent` on Folders and Models. Models have no tint, so only icon rules
-  touch them. Old values are kept in `VluxyMaterialIcons_PrevIcon` / `_PrevTint`, owned instances are
-  marked `VluxyMaterialIcons_Owned`.
-- `src/Ui/Panel.luau`: purple vide panel; each rule row has an "Icon id" field.
+- Themes: "MaterialIcons" (default; 143 Material Icon Theme folder icons), "StandardColored" (the
+  same rules, tints only), "Default" (shown as "None": clears what the plugin set), plus the
+  user's custom themes and teammates' shared themes ("From place", read-only).
+- Nothing runs in the background. The user picks a theme and presses Apply (on the row or the
+  toolbar); one sweep, one undo step, because icons are saved in the place for everyone.
+- Rules: words-based matching (`Rules.Match`, word-indexed and cached); the first matching rule
+  wins, an exact whole-name match beats a partial one.
+- Each styled instance keeps its previous look in one attribute, `VluxyMaterialIcons_Prev`
+  (`""` = no icon and no tint, else `icon|RRGGBB`). Re-applying the same theme writes nothing.
+- Sharing: `ServerStorage.VluxyMaterialIconsConfig` holds the shared themes (each with its
+  sharer's Roblox user id as `Owner`) and the applied theme, as JSON in one attribute. Written only
+  by Share and Apply, editing only the user's own entries at write time; a corrupt or newer config
+  is never overwritten.
+
+Code map: `src/Pure` (Rules, Library, Themes, Lists, Hex, Text, Window; Lune-tested),
+`src/Services` (FolderTint = the sweep, PlaceConfig, ThemeActions = what the buttons do),
+`src/State/Store.luau`, `src/Ui` (Panel = layout, ThemeList, RuleList (windowed), RuleEditor,
+IconPicker, ColorWheel, Controls, Hint, Kit, Style, Icons).
+
+## Studio / Rojo-Hub
+
+Project `vluxymaterialicons`; the dev place is the same one VluxyBuildingTools uses. Move the place
+back with `request_place` for VluxyBuildingTools work. `dev/preview.luau` mounts the panel in a
+play-test ScreenGui for clicking through with Studio MCP. Studio MCP `execute_luau` caches
+`require` results between calls: test code must clone the source folder and require the clone.
+
+## Assets
+
+- `assets/icon.png`: plugin icon (not uploaded yet, so toolbar buttons have no icon).
+- `assets/folders/`: the Material Icon Theme folder PNGs (MIT, licence beside them), uploaded as
+  Image assets to the Vlux group; ids live in `src/Pure/Themes.luau`.
 
 ## Facts
 
-- `ExplorerIconContent` (release 747) is a plain `Content`: one icon per image, no sprite sheets.
-  Empty (`Content.none`) shows the normal class icon.
-- `IconTint` (release 738) is Folder-only; only the hue is used.
+- `ExplorerIconContent` is a plain `Content`: one icon per image, no sprite sheets.
+- `IconTint` is Folder-only; only the hue is used; an untinted folder reads black (0, 0, 0).
+- `ChangeHistoryService` recordings: `Cancel` keeps the changes but drops the undo step, so the
+  plugin always commits.
 
 ## Next
 
-1. In Studio: check both properties write as expected and view the panel.
-2. Built-in Material icon set: pick ~50 folder icons from Material Icon Theme (MIT; skip brand
-   logos), convert SVG to PNG, upload to the Vlux group (needs the owner's go-ahead), add their ids
-   to a theme, ship the MIT notice.
-3. Toolbar icons, a real colour picker, place-level rules.
+1. Recheck moderation on icons that were still "Reviewing" at upload time.
+2. Commit a generator for the MaterialIcons/StandardColored rule rows under `dev/` (they were made
+   by a throwaway script: extension `folderIcons.ts` names + Roblox extras).
+3. Known limits: Ctrl+Z of a delayed shared-theme write undoes the place copy only; two teammates
+   sharing one name at the same moment in Team Create can still write two entries; deleting or
+   renaming an applied shared theme makes two undo steps.
+4. Follow-ups from the final gate: drop the unused `nameWords` parameter of `Rules.Match` once
+   callers stop passing it; specs for `Hex`, `Lists.Move/Remove` and Themes data sanity; consider not
+   loading the plugin in play-test data models (`RunService:IsRunning()`); confirm unmount destroys
+   every UI connection; owner to judge the wally scope in `wally.toml` and the dev place details in
+   `default.project.json` for a public repo.
+5. Ideas: toolbar icons; an icon picked from a folder's contents (all Sounds, all Scripts).

@@ -25,7 +25,8 @@ Usage runs out fast, so keep it low.
 5. **Never hand-edit generated files:** `Packages/`, `sourcemap.json`.
 6. **Clean up every connection.** Functions that connect return their cleanup; Trove holds the rest.
 7. **Touch only what the plugin owns in the place.** It sets `ExplorerIconContent`, `IconTint` and
-   its own `VluxyMaterialIcons_*` attributes, and every batch is one undo step.
+   its own `VluxyMaterialIcons_*` attributes, and the one `ServerStorage.VluxyMaterialIconsConfig`
+   (shared themes and the applied theme), written only on Share and Apply. Every change is one undo step.
 8. **Public repo.** No personal names, emails or local paths in committed files.
 
 ## Project

@@ -1,14 +1,31 @@
 # VluxyMaterialIcons
 
-A Roblox Studio plugin by Vlux Entertainment that gives folders and models Explorer icons and
-colours based on their names. It uses `ExplorerIconContent` (Folder and Model) and `IconTint`
-(Folder). Pick a theme, then add your own rules: "anything ending in Manager", "exactly `Packages`".
-Your rules always beat the theme.
+A Roblox Studio plugin by Vlux Entertainment that gives your folders and models Explorer icons and
+colours based on their names, like the Material Icon Theme does in VS Code.
 
-Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`.
+## Use
+
+1. Open the panel from the toolbar.
+2. Pick a theme: **Material Icons** (folder icons), **Standard Colored** (colours only) or your own.
+3. Press **Apply**. Every folder and model in the place is styled at once, as one undo step.
+   Apply again after you add or rename folders; nothing runs in the background.
+
+**None** removes everything the plugin set. Icons are saved in the place, so your whole team sees
+them.
+
+## Your own themes
+
+Copy a built-in theme to edit it. A rule lists names (matched as whole words, so `SoundEffects`
+matches "sound"), a colour and an icon; the first matching rule wins. Share a theme to make it
+available to everyone who opens the place.
+
+## Develop
+
+Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`. Build the plugin with
+`npm run plugin:build`.
 
 ## License
 
-MIT, see `LICENSE`. The built-in icon set will be based on
-[Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT); its
-notice will ship with the icons.
+MIT, see `LICENSE`. The folder icons come from
+[Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT); their
+notice is in `assets/folders/LICENSE-material-icon-theme`.
