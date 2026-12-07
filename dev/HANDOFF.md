@@ -94,9 +94,8 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
    7. A hint over a focused field does not show.
    8. Start Studio in Dark, then Light: the panel matches; in Light check menu hover and toast text;
       one Light pass of checks 2-7.
-   9. `npm run plugin:file`, tag `v0.1.0`, GitHub release with the .rbxmx and short notes; open the
-      README link logged out, install, Apply.
-   10. Publish to the Creator Store and put the link in the README.
+   9. Distribution is local for now (no Creator Store): GitHub pre-release `v0.1.0` holds the
+      `npm run plugin:file` output. After checks 1-8 pass, mark it a full release.
 
 ## Assets
 
