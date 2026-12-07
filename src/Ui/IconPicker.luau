@@ -454,7 +454,7 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Text = function()
-				return `No icons match "{query()}". Try another tab, or paste an image id.`
+				return `No match for "{query()}". Try another tab or paste an id.`
 			end,
 			TextColor3 = Style.TextFaint,
 			TextSize = Style.Size.Caption,

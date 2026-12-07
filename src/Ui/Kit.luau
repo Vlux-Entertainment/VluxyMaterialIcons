@@ -443,7 +443,7 @@ function Kit.RowButton(
 			return UDim2.new(1, -(if type(x) == "function" then x() else x), 0.5, 0)
 		end,
 		BackgroundColor3 = function()
-			return if armed() then Style.Danger else Style.InputStroke
+			return if armed() then Style.Danger else Style.ButtonHover
 		end,
 		BackgroundTransparency = function()
 			return if armed() or hovered() then 0 else 1

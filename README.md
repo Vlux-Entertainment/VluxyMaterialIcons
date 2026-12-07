@@ -25,6 +25,9 @@ models selected, the pane under the tree sets them to **Off** so Apply never cha
 **Custom** to give them their own icon or colour, or **Auto** to hand them back to the theme. On
 Custom and Off it also shows what the theme would give them.
 
+The panel follows Studio's Light or Dark theme when the plugin loads. After you switch the theme in Studio,
+the panel keeps its old look until Studio restarts.
+
 ## Develop
 
 Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`. Build the plugin with

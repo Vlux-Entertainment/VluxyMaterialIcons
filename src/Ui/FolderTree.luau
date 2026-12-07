@@ -40,6 +40,7 @@ local SEARCH_HEIGHT = Style.Height.Inline + Style.Space.M * 2
 local MENU_CAP = 2000
 local MENU_ROW = 28
 local MENU_WIDTH = 180
+local MENU_REACH = 2000
 local MENU_Z = 10
 local GLYPHS = { Custom = "Edit", Off = "Block" }
 local GLYPH_HINTS = {
@@ -902,7 +903,8 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		local y = math.clamp(at.Y, 0, math.max(area.Y - height, 0))
 
 		return create("TextButton")({
-			Size = UDim2.fromScale(1, 1),
+			-- reaches past the tree over the property pane, so a click there closes the menu too
+			Size = UDim2.new(1, 0, 1, MENU_REACH),
 			BackgroundTransparency = 1,
 			Text = "",
 			ZIndex = MENU_Z,

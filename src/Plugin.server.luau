@@ -8,11 +8,19 @@
 local RunService = game:GetService("RunService")
 
 local FolderTint = require("./Services/FolderTint")
-local Panel = require("./Ui/Panel")
 local PlaceConfig = require("./Services/PlaceConfig")
 local Store = require("./State/Store")
+local Style = require("./Ui/Style")
 local ThemeActions = require("./Services/ThemeActions")
 local Trove = require("./Packages/Trove")
+
+--[[ Picks the palette from Studio's theme before the Ui modules load and read it (`Panel` is required after). ]]
+local ok, themeName = pcall(function()
+	return (settings() :: any).Studio.Theme.Name :: string
+end)
+Style.Use(if ok then themeName else "Dark")
+
+local Panel = require("./Ui/Panel")
 
 if not RunService:IsStudio() then
 	return

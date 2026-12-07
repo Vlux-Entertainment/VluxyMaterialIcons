@@ -40,6 +40,8 @@ function Hint.On(text: any): any
 	return vide.action(function(instance: Instance)
 		local object = instance :: GuiObject
 
+		-- the object's own TextBox, or the ones inside it; a dock widget's input never reaches the global input service
+		local boxes: { TextBox } = {}
 		local pointer = Vector2.zero
 		local waiting: thread? = nil
 
@@ -61,6 +63,12 @@ function Hint.On(text: any): any
 		local function show()
 			waiting = nil
 
+			for _, box in boxes do
+				if box:IsFocused() then
+					return
+				end
+			end
+
 			local hint = read()
 
 			shown(if hint == "" then nil else { Text = hint, At = pointer })
@@ -71,6 +79,19 @@ function Hint.On(text: any): any
 			stop()
 			pointer = Vector2.new(x, y)
 			waiting = task.delay(DELAY, show)
+		end)
+		task.defer(function()
+			for _, item in object:GetDescendants() do
+				if item:IsA("TextBox") then
+					table.insert(boxes, item)
+					item.Focused:Connect(hide)
+				end
+			end
+
+			if object:IsA("TextBox") then
+				table.insert(boxes, object)
+				object.Focused:Connect(hide)
+			end
 		end)
 		object.MouseMoved:Connect(function(x: number, y: number)
 			pointer = Vector2.new(x, y)

@@ -428,6 +428,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				LayoutOrder = 2,
+				Kit.ScrollIntoView(),
 				padding(Style.Space.M, Style.Space.M),
 				list(Style.Space.M),
 				strip({

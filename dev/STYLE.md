@@ -25,14 +25,37 @@ Use a token, not a number. If no token fits, add one to Style.
 - `Kit.SearchAfter` = 8 is a count: a list shows its search box once it has more than 8 items.
 
 ## Colour
-- Surfaces, dark to light: Field 17 (inputs, top bar) < Background 21 < Card 28 < Header 36
-  (also hover fill and `Divider`).
-- Strokes: Stroke 44 (cards), InputStroke 64 (fields), TooltipStroke 80.
-- Text: Text 236 (primary), TextDim 168 (secondary), TextFaint 150 (placeholder, inactive).
-  Note: Faint is darker than Dim; the names are inverted. Do not rename yet.
-- Accent: one purple. `Accent` (160,120,240) shows state, text and icons. `AccentStrong`
-  (124,88,216) fills the primary button (Apply).
-- `Danger` (220,70,70) only for delete. `Off` 66 for a switch that is off.
+The panel has two palettes, Dark and Light. `Style.Use(name)` copies one onto `Style`; `Plugin.server.luau`
+calls it from Studio's theme before it requires any Ui module (the Ui files read colours once, when they
+load). The panel keeps its look until Studio restarts after a theme switch. The harness reads the
+`Theme` attribute (see `dev/Preview.client.luau`). Values are grey levels unless shown as (r,g,b).
+
+| Token | Dark | Light |
+|---|---|---|
+| Field (inputs, top bar) | 17 | 255 |
+| Background | 21 | 248 |
+| Card | 28 | 255 |
+| Header (also hover fill) | 36 | 236 |
+| Divider | 36 | 232 |
+| Stroke (cards) | 44 | 216 |
+| InputStroke (fields) | 64 | 160 |
+| ButtonHover (icon button hover fill) | 64 | (222,216,242) |
+| TooltipStroke | 80 | 150 |
+| Tooltip | 52 | 255 |
+| Text (primary) | 236 | 28 |
+| TextDim (secondary) | 168 | 80 |
+| TextFaint (placeholder, inactive) | 150 | 105 |
+| Selected | (38,34,52) | (236,230,252) |
+| Accent (state, text, icons) | (160,120,240) | (124,88,216) |
+| AccentStrong (primary button) | (124,88,216) | (110,74,200) |
+| Danger (delete only) | (220,70,70) | (200,50,50) |
+| Off (switch track, scrollbar) | 66 | 190 |
+
+- Surfaces, dark to light in Dark: Field < Background < Card < Header. In Light, Header is the darker step.
+- In Dark, TextFaint is darker than TextDim; in Light, lighter. The names mean "less prominent". Do not rename yet.
+- Light contrast on Background: Text and TextDim above 7:1, TextFaint about 5:1, Accent about 4.5:1.
+  Light InputStroke is about 2.5:1 on Card; it is a border, not text.
+- `White` is white in both.
 
 ## States
 - Hover: a clear background becomes Header; text or icon may turn Accent.

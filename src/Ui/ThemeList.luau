@@ -211,13 +211,17 @@ local function ThemeList(
 			end),
 			create("TextBox")({
 				Size = function()
-					return textWidth(20)
+					-- the name stops before the rename pencil
+					return textWidth(20) - UDim2.fromOffset(Style.Icon.S + Style.Space.S, 0)
 				end,
 				Position = UDim2.fromOffset(TEXT_X, 2),
 				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				Visible = function()
 					return on() and not readOnly()
 				end,
+				create("UISizeConstraint")({ MinSize = Vector2.new(Style.Swatch * 2, 0) }),
 				Text = name,
 				TextColor3 = TEXT,
 				TextSize = Style.Size.Row,
@@ -261,7 +265,7 @@ local function ThemeList(
 			create("TextButton")({
 				Size = UDim2.fromOffset(Style.Icon.S, Style.Icon.S),
 				Position = function()
-					local x = math.min(nameWidth() + Style.Space.S, math.max(boxWidth() - Style.Icon.S, 0))
+					local x = math.min(nameWidth() + Style.Space.S, boxWidth() + Style.Space.S)
 
 					return UDim2.fromOffset(TEXT_X + x, 2 + (20 - Style.Icon.S) / 2)
 				end,
