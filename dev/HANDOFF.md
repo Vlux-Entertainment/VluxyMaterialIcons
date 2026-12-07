@@ -40,9 +40,29 @@ IconPicker, ColorWheel, Controls, Hint, Kit, Style, Icons).
 ## Studio / Rojo-Hub
 
 Project `vluxymaterialicons`; the dev place is the same one VluxyBuildingTools uses. Move the place
-back with `request_place` for VluxyBuildingTools work. `dev/preview.luau` mounts the panel in a
-play-test ScreenGui for clicking through with Studio MCP. Studio MCP `execute_luau` caches
-`require` results between calls: test code must clone the source folder and require the clone.
+back with `request_place` for VluxyBuildingTools work. Pressing Play shows the panel:
+`default.project.json` (dev only) copies `src` to `ReplicatedStorage.VMI_PreviewSource` and runs
+`dev/Preview.client.luau`, which mounts the panel at plugin size with the real `ThemeActions` and
+printing stubs for FolderTint and PlaceConfig. Click with Studio MCP `user_mouse_input` (add the top-bar
+inset); `_G.VMI` holds `store` and `actions`. The plugin build never includes it. Studio MCP
+`execute_luau` caches `require` results between calls: test code must clone the source folder and
+require the clone.
+
+## Release plan (started 2026-12-06)
+
+Goal: a clean, easy, modern plugin that other developers can use. The look is about 90% done, so
+polish it rather than redesign it; reviewers may simplify any part of the UI, or make a part richer when there is a clear reason. Each stage is one PR.
+Every round: 3 Opus reviewers (designer, first-time Roblox dev, critic) use the panel in a play-test
+and suggest changes -> an Opus lead chooses -> Sonnet builds -> verify -> Opus Studio check -> a Fable
+gate passes the stage or lists the changes for the next round (at most 3 rounds, then ask the user).
+
+0. Play-test harness. Done.
+1. Style rules (write down the current look: spacing, radius, type, colour), first run and navigation.
+2. Themes flow: pick, preview, apply, edit rules, share.
+3. Folders page: tree, properties pane, overrides.
+4. Visual polish to the style rules; Studio light and dark themes; hover hints.
+5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
+6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
 
 ## Assets
 

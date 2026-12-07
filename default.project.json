@@ -1,6 +1,8 @@
 {
   "name": "VluxyMaterialIcons",
-  "servePlaceIds": [88678433007729],
+  "servePlaceIds": [
+    88678433007729
+  ],
   "tree": {
     "$className": "DataModel",
     "ServerStorage": {
@@ -9,6 +11,24 @@
         "$path": "src",
         "Packages": {
           "$path": "Packages"
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "VMI_PreviewSource": {
+        "$path": "src",
+        "Packages": {
+          "$path": "Packages"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "VMI_Preview": {
+          "$path": "dev/Preview.client.luau"
         }
       }
     }
