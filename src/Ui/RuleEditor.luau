@@ -498,7 +498,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						function()
 							local hex = rule().Hex
 
-							return if hex then "#" .. hex else "none"
+							return if hex then "#" .. hex else "default"
 						end,
 						Style.HexWidth,
 						function(text)
@@ -506,7 +506,10 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 
 							if hex then
 								change({ Hex = hex })
-							elseif string.match(text, "^%s*$") or string.lower(text) == "none" then
+							elseif
+								string.match(text, "^%s*$")
+								or (string.lower(text) == "default" or string.lower(text) == "none")
+							then
 								change({ Hex = false })
 							end
 						end

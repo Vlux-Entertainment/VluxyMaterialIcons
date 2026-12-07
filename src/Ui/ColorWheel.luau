@@ -69,7 +69,7 @@ end
 	@param hex () -> string -- the color now, as RRGGBB; the wheel follows it while nothing is dragged
 	@param commit (hex: string) -> () -- called with RRGGBB when a drag ends
 	@param order number -- LayoutOrder
-	@param clear (() -> ())? -- when given, a "No tint" chip under the preview calls it
+	@param clear (() -> ())? -- when given, a "Default" chip under the preview calls it
 	@return Frame
 ]=]
 local function ColorWheel(hex: () -> string, commit: (string) -> (), order: number, clear: (() -> ())?): any
@@ -238,7 +238,7 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 				AutomaticSize = Enum.AutomaticSize.X,
 				Position = UDim2.fromOffset(SIZE + BAR + Style.Space.M * 2, 40 + Style.Space.M),
 				BackgroundColor3 = Style.Header,
-				Text = "No tint",
+				Text = "Default",
 				TextColor3 = Style.TextDim,
 				TextSize = Style.Size.Caption,
 				Font = Enum.Font.BuilderSansMedium,

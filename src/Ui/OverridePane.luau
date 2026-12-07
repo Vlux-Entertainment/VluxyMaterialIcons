@@ -262,7 +262,7 @@ local function OverridePane(
 		actions.SetOverride(targets, "Custom", icon, hex)
 	end
 
-	--[[ Commits a typed hex: a new colour writes it, "none" (or a blank, unless mixed) clears it. ]]
+	--[[ Commits a typed hex: a new colour writes it, "default" (or a blank, unless mixed) clears it. ]]
 	local function commitHex(text: string)
 		if vide.untrack(noTint) then
 			return
@@ -274,7 +274,8 @@ local function OverridePane(
 		local value = if now then now.Value else nil
 		local parsed = Hex.Parse(text)
 		local blank = string.match(text, "^%s*$") ~= nil
-		local cleared = string.lower(text) == "none" or (blank and not mixed)
+		local lowered = string.lower(text)
+		local cleared = lowered == "default" or lowered == "none" or (blank and not mixed)
 
 		-- focus leaving without a change writes nothing, so it adds no undo step
 		if parsed and (parsed ~= value or mixed) then
@@ -498,11 +499,11 @@ local function OverridePane(
 		}, unmanaged)
 	end
 
-	--[[ @return string -- what the hex box shows: the shown tint, "none", or blank while they differ ]]
+	--[[ @return string -- what the hex box shows: the shown tint, "default", or blank while they differ ]]
 	local function hexText(): string
 		local now, mixed = shared("Hex")
 
-		return if mixed then "" elseif now and now.Value then "#" .. now.Value else "none"
+		return if mixed then "" elseif now and now.Value then "#" .. now.Value else "default"
 	end
 
 	--[[ @return Frame -- the colour row: swatch, hex box, source and reset ]]
@@ -576,7 +577,7 @@ local function OverridePane(
 				}),
 				tag("Hex"),
 				reset("Hex", function(theme: string?): string
-					return if theme then "#" .. theme else "no tint"
+					return if theme then "#" .. theme else "default"
 				end),
 			},
 			noTint,
