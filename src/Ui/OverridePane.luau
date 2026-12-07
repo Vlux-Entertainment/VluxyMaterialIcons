@@ -26,14 +26,15 @@ local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
-local Selection = game:GetService("Selection")
 
 local FIELD = Style.Field
 local DIM = Style.TextDim
 local FAINT = Style.TextFaint
 local ACCENT = Style.Accent
-local SHARE = 0.25
-local MIN_HEIGHT = 170
+local MIN_SHARE = 0.15
+local MAX_SHARE = 0.8
+local GRIP = 6
+local MIN_HEIGHT = 100
 local LABEL_WIDTH = 84
 local NO_TINT = "2A2C32"
 local THEME = Override.THEME
@@ -59,15 +60,21 @@ local padding = Kit.Padding
 local list = Kit.List
 
 --[=[
-	Builds the pane. It follows Studio's selection at most once a frame and ends its connections
+	Builds the pane. It follows the Folders page selection at most once a frame and ends its connections
 	with the current vide scope.
 
 	@param store Store.Store
 	@param actions ThemeActions.ThemeActions
 	@param height vide.Source<number> -- gets the pane's height, 0 while it is hidden
+	@param picked () -> { Instance } -- the Folders page's selection
 	@return Frame -- anchored to the bottom of its parent
 ]=]
-local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActions, height: any): any
+local function OverridePane(
+	store: Store.Store,
+	actions: ThemeActions.ThemeActions,
+	height: any,
+	picked: () -> { Instance }
+): any
 	local selected = vide.source({} :: { Instance })
 	local width = vide.source(0)
 	local pickingIcon = vide.source(false)
@@ -97,8 +104,8 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 
 			local found = {}
 
-			for _, instance in Selection:Get() do
-				if instance:IsA("Folder") or instance:IsA("Model") then
+			for _, instance in vide.untrack(picked) do
+				if instance.Parent and (instance:IsA("Folder") or instance:IsA("Model")) then
 					table.insert(found, instance)
 					table.insert(watched, instance:GetAttributeChangedSignal(Override.Attribute):Connect(queue))
 				end
@@ -122,14 +129,14 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 			end
 		end
 
-		local changed = Selection.SelectionChanged:Connect(function()
+		vide.effect(function()
+			picked()
 			moved = true
 			queue()
 		end)
 
 		vide.cleanup(function()
 			live = false
-			changed:Disconnect()
 
 			for _, connection in watched do
 				connection:Disconnect()
@@ -624,8 +631,41 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		end, "Let Apply set this icon and colour")
 	end
 
+	local dragging = vide.source(false)
+	local pane: GuiObject? = nil
+
+	--[[ @param input InputObject -- sets the pane's share from the pointer's height ]]
+	local function drag(input: InputObject)
+		local page = if pane then pane.Parent :: GuiObject? else nil
+
+		if not page or input.UserInputType ~= Enum.UserInputType.MouseMovement then
+			return
+		end
+
+		local bottom = page.AbsolutePosition.Y + page.AbsoluteSize.Y
+		local share = (bottom - input.Position.Y) / math.max(page.AbsoluteSize.Y, 1)
+
+		store.PaneShare(math.clamp(share, MIN_SHARE, MAX_SHARE))
+	end
+
+	--[[ @param press InputObject -- the mouse press on the grip; its release ends the drag and saves the size ]]
+	local function startDrag(press: InputObject)
+		local watch: RBXScriptConnection
+
+		dragging(true)
+		watch = press.Changed:Connect(function()
+			if press.UserInputState == Enum.UserInputState.End then
+				watch:Disconnect()
+				dragging(false)
+				Store.Save(store)
+			end
+		end)
+	end
+
 	return create("Frame")({
-		Size = UDim2.fromScale(1, SHARE),
+		Size = function()
+			return UDim2.fromScale(1, store.PaneShare())
+		end,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Style.Card,
@@ -635,21 +675,48 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		end,
 		create("UISizeConstraint")({ MinSize = Vector2.new(0, MIN_HEIGHT) }),
 		vide.action(function(instance: Instance)
-			local pane = instance :: GuiObject
+			local frame = instance :: GuiObject
+
+			pane = frame
 
 			local function update()
-				width(pane.AbsoluteSize.X)
-				height(if pane.Visible then pane.AbsoluteSize.Y else 0)
+				width(frame.AbsoluteSize.X)
+				height(if frame.Visible then frame.AbsoluteSize.Y else 0)
 			end
 
-			pane:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
-			pane:GetPropertyChangedSignal("Visible"):Connect(update)
+			frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+			frame:GetPropertyChangedSignal("Visible"):Connect(update)
 			update()
 		end),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Style.Divider,
+			BackgroundColor3 = function()
+				return if dragging() then ACCENT else Style.Divider
+			end,
 			BorderSizePixel = 0,
+		}),
+		create("TextButton")({
+			Size = UDim2.new(1, 0, 0, GRIP),
+			Position = UDim2.fromOffset(0, -GRIP / 2),
+			BackgroundTransparency = 1,
+			Text = "",
+			ZIndex = 2,
+			InputBegan = function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 then
+					startDrag(input)
+				end
+			end,
+			Hint.On("Drag to resize"),
+		}),
+		-- while dragging, a cover over the whole page keeps the pointer's moves coming here
+		create("TextButton")({
+			Size = UDim2.new(1, 0, 0, 10000),
+			Position = UDim2.fromOffset(0, -5000),
+			BackgroundTransparency = 1,
+			Text = "",
+			ZIndex = 3,
+			Visible = dragging,
+			InputChanged = drag,
 		}),
 		create("TextLabel")({
 			Size = UDim2.new(1, -Style.Space.M * 2, 0, 28),
@@ -698,8 +765,8 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 
 						return if now and now.Value and not mixed then now.Value else "FFFFFF"
 					end,
-					function(picked)
-						setPart(nil, picked)
+					function(colour)
+						setPart(nil, colour)
 					end,
 					Kit.NextOrder(),
 					function()

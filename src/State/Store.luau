@@ -18,6 +18,7 @@ local vide = require("../Packages/vide")
 	.Applied vide.Source<string> -- the theme last applied to this place, "" when unknown
 	.Custom vide.Source<{ Themes.Theme }>
 	.Packages vide.Source<boolean> -- whether to style inside package folders too
+	.PaneShare vide.Source<number> -- the share of the Folders page the properties pane takes
 	.Place vide.Source<{ Themes.Theme }> -- themes shared in the open place; never saved here
 	.Me number -- the user's Roblox id, 0 when Studio will not say
 	.Removed { [string]: boolean } -- custom theme names this session deleted or renamed away, so a
@@ -29,6 +30,7 @@ export type Store = {
 	Applied: vide.Source<string>,
 	Custom: vide.Source<{ Themes.Theme }>,
 	Packages: vide.Source<boolean>,
+	PaneShare: vide.Source<number>,
 	Place: vide.Source<{ Themes.Theme }>,
 	Me: number,
 	Removed: { [string]: boolean },
@@ -38,6 +40,7 @@ export type Store = {
 local KEY = "VluxyMaterialIcons_Library_v1"
 local PACKAGES_KEY = "VluxyMaterialIcons_Packages"
 local APPLIED_KEY = "VluxyMaterialIcons_Applied"
+local PANE_KEY = "VluxyMaterialIcons_PaneShare"
 
 local Store = {}
 
@@ -88,6 +91,7 @@ function Store.new(plugin: Plugin): Store
 		Applied = vide.source(if type(here) == "string" then here else ""),
 		Custom = vide.source(library.Custom),
 		Packages = vide.source(read(plugin, PACKAGES_KEY) == true),
+		PaneShare = vide.source(if type(read(plugin, PANE_KEY)) == "number" then read(plugin, PANE_KEY) else 0.4),
 		Place = vide.source({}),
 		Me = me(),
 		Removed = {},
@@ -132,6 +136,7 @@ function Store.Save(store: Store)
 
 		store.Plugin:SetSetting(KEY, { Active = library.Active, Custom = custom })
 		store.Plugin:SetSetting(PACKAGES_KEY, vide.untrack(store.Packages))
+		store.Plugin:SetSetting(PANE_KEY, vide.untrack(store.PaneShare))
 
 		if key then
 			map[key] = vide.untrack(store.Applied)

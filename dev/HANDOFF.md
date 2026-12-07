@@ -20,13 +20,13 @@ How it works now:
 - Overrides: `VluxyMaterialIcons_Override` on a folder or model (`Pure/Override`): absent = Auto
   (the theme decides), `"off"` = opt out (released like Default), `"icon|RRGGBB"` = custom look
   (either part may be empty); junk counts as Auto. Set from the Folders page's properties pane
-  (`Ui/OverridePane`, follows Studio's Selection once a frame) through `ThemeActions.SetOverride`,
+  (`Ui/OverridePane`, follows the Folders page's own selection; drag its top edge to resize, the size is saved) through `ThemeActions.SetOverride`,
   which restyles just those via `FolderTint.Refresh` in one undo step; a mixed selection gets only
   the changed part. The pane hides Colour unless a Folder is selected (IconTint is Folder-only) and
   shows "Theme gives" (`Library.Match` on the applied, else picked, theme) for Custom and Off.
 - Folders page: header toggle `Themes | Folders`. `Ui/FolderTree` shows the roots Apply sweeps,
   folders and models only, windowed rows, lazy budgeted scans (`Services/PlaceTree`,
-  `Pure/Tree`), search, and two-way sync with Studio's Selection; it writes nothing itself.
+  `Pure/Tree`), search, and its own selection (never Studio's Selection); it writes nothing itself.
 - Sharing: `ServerStorage.VluxyMaterialIconsConfig` holds the shared themes (each with its
   sharer's Roblox user id as `Owner`) and the applied theme, as JSON in one attribute. Written only
   by Share and Apply, editing only the user's own entries at write time; a corrupt or newer config

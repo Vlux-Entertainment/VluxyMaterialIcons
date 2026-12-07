@@ -20,7 +20,7 @@ matches "sound"), a colour and an icon; the first matching rule wins. Share a th
 available to everyone who opens the place.
 
 To make an exception, open the **Folders** page (top bar). It shows the place's folders and models
-under each service, with search; selecting there and in the Explorer stay in sync. With folders or
+under each service, with search; it has its own selection and never changes the Explorer's. With folders or
 models selected, the pane under the tree sets them to **Off** so Apply never changes them,
 **Custom** to give them their own icon or colour, or **Auto** to hand them back to the theme. On
 Custom and Off it also shows what the theme would give them.

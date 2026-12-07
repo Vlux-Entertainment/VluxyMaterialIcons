@@ -3,8 +3,8 @@
 
 --[=[
 	The Folders page's tree: the place's folders and models under the roots Apply sweeps, with a
-	search over all of them. Only the rows on screen are built. Studio's Selection is the only
-	selection: clicks and the right-click menu set it, and changes made in the Explorer show here.
+	search over all of them. Only the rows on screen are built. It keeps its own
+	selection, shared with the properties pane; it never reads or changes Studio's Selection.
 
 	@class FolderTree
 ]=]
@@ -22,7 +22,6 @@ local Window = require("../Pure/Window")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
-local Selection = game:GetService("Selection")
 
 type Row = Tree.Row<Instance>
 type MenuItem = { Text: string?, Run: (() -> ())? }
@@ -35,7 +34,6 @@ local SEARCH_MIN = 2
 local SEARCH_CAP = 500
 local STATUS_HEIGHT = 18
 local YIELD_BUDGET = 0.008
-local TREE_CHANGE_WINDOW = 0.2
 local BLACK = Color3.new(0, 0, 0)
 local DIM_HEX = Style.TextFaint:ToHex()
 local SEARCH_HEIGHT = Style.Height.Inline + Style.Space.M * 2
@@ -144,22 +142,20 @@ end
 	@within FolderTree
 	@param tree PlaceTree.PlaceTree -- owned by the caller, which destroys it
 	@param say (text: string) -> () -- shows a short message, such as a capped menu action
+	@param picked vide.Source<{ Instance }> -- the page's selection, which the tree sets
 	@return Frame -- a search box and the windowed tree; its connections end with the current vide scope
 ]=]
-local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
+local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked: any): any
 	local query = vide.source("")
 	local hits = vide.source({} :: { Row })
 	local scanning = vide.source(false)
 	local selected = vide.source({} :: { [Instance]: boolean })
 	local viewTop = vide.source(0)
 	local viewHeight = vide.source(600)
-	local scroller: ScrollingFrame? = nil
 	local live = true
 	local searchId = 0
 	local anchor: Instance? = nil
-	local treeChangeAt = -math.huge
 	local pending: { Instance } = {}
-	local scrollTo: Instance? = nil
 	local rootFrame: GuiObject? = nil
 	local menu = vide.source(nil :: { Instance: Instance, At: Vector2 }?)
 
@@ -267,9 +263,8 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		end)
 	end
 
-	--[[ @return { Instance } -- Studio's selection, also written into `selected` for the highlights ]]
-	local function readSelection(): { Instance }
-		local list = Selection:Get()
+	--[[ @param list { Instance } -- becomes the page's selection and the highlighted rows ]]
+	local function setPicked(list: { Instance })
 		local set = {}
 
 		for _, instance in list do
@@ -277,31 +272,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		end
 
 		selected(set)
-
-		return list
-	end
-
-	--[[
-		@param instance Instance
-		@return boolean -- whether its row is in the list; scrolls to it when it is off screen
-	]]
-	local function scrollToRow(instance: Instance): boolean
-		local slot = vide.untrack(slots)[instance]
-		local frame = scroller
-
-		if slot == nil or not frame then
-			return false
-		end
-
-		local top = slot * ROW_HEIGHT
-		local y = frame.CanvasPosition.Y
-		local height = frame.AbsoluteSize.Y
-
-		if top < y or top + ROW_HEIGHT > y + height then
-			frame.CanvasPosition = Vector2.new(0, math.max(top - height / 2, 0))
-		end
-
-		return true
+		picked(list)
 	end
 
 	--[[
@@ -337,7 +308,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		return true
 	end
 
-	--[[ Opens the nodes above the followed selection, and scrolls to its first row once it shows. ]]
+	--[[ Opens the nodes above the selection made by the menu. ]]
 	local function revealPass()
 		if not live then
 			return
@@ -348,32 +319,6 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 				table.remove(pending, index)
 			end
 		end
-
-		local target = scrollTo
-
-		if target and (scrollToRow(target) or #pending == 0) then
-			scrollTo = nil
-		end
-	end
-
-	--[[ Highlights Studio's selection; one not made in the tree is also opened and scrolled to. ]]
-	local function follow()
-		local list = readSelection()
-
-		if os.clock() - treeChangeAt < TREE_CHANGE_WINDOW then
-			return
-		end
-
-		pending = {}
-
-		for _, instance in list do
-			if isShown(instance) then
-				table.insert(pending, instance)
-			end
-		end
-
-		scrollTo = pending[1]
-		revealPass()
 	end
 
 	--[[
@@ -381,16 +326,14 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		@param input InputObject -- Shift picks the range from the last click, Ctrl adds or removes one
 	]]
 	local function click(instance: Instance, input: InputObject)
-		treeChangeAt = os.clock()
-
 		if input:IsModifierKeyDown(Enum.ModifierKey.Shift) then
-			Selection:Set(Tree.RangeBetween(vide.untrack(rows), anchor or instance, instance))
+			setPicked(Tree.RangeBetween(vide.untrack(rows), anchor or instance, instance))
 
 			return
 		end
 
 		if input:IsModifierKeyDown(Enum.ModifierKey.Ctrl) then
-			local list = Selection:Get()
+			local list = table.clone(vide.untrack(picked))
 			local at = table.find(list, instance)
 
 			if at then
@@ -399,9 +342,9 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 				table.insert(list, instance)
 			end
 
-			Selection:Set(list)
+			setPicked(list)
 		else
-			Selection:Set({ instance })
+			setPicked({ instance })
 		end
 
 		anchor = instance
@@ -416,10 +359,9 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		end
 	end
 
-	--[[ @param list { Instance } -- sets Studio's selection from the tree and opens it, without scrolling to it ]]
+	--[[ @param list { Instance } -- selects these and opens the nodes above them, without scrolling ]]
 	local function selectRows(list: { Instance })
-		treeChangeAt = os.clock()
-		Selection:Set(list)
+		setPicked(list)
 		pending = table.clone(list)
 		revealPass()
 	end
@@ -609,23 +551,18 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 		menu({ Instance = instance, At = Vector2.new(at.X, at.Y) })
 	end
 
-	local changed = Selection.SelectionChanged:Connect(follow)
-
 	vide.cleanup(function()
 		live = false
-		changed:Disconnect()
 	end)
 
 	-- a scan that finishes may show the followed selection's next level
 	vide.effect(function()
 		tree.Version()
 
-		if #pending > 0 or scrollTo then
+		if #pending > 0 then
 			task.defer(revealPass)
 		end
 	end)
-
-	task.defer(follow)
 
 	--[[
 		@param instance Instance
@@ -1017,7 +954,6 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 					viewHeight(frame.AbsoluteSize.Y)
 				end
 
-				scroller = frame
 				-- on the frame's own signals, so its Destroy ends them
 				frame:GetPropertyChangedSignal("CanvasPosition"):Connect(measure)
 				frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
