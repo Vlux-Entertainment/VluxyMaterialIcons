@@ -447,6 +447,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				return page() == "Folders"
 			end, function()
 				local tree = PlaceTree.new()
+				local picked = vide.source({} :: { Instance })
 
 				vide.cleanup(tree.Destroy)
 
@@ -461,9 +462,9 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 						BackgroundTransparency = 1,
 						FolderTree(tree, function(text: string)
 							say(text, false)
-						end),
+						end, picked),
 					}),
-					OverridePane(store, actions, paneHeight),
+					OverridePane(store, actions, paneHeight, picked),
 				}))
 			end),
 			create("TextLabel")({
