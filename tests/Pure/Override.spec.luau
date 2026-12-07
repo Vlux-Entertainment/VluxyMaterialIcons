@@ -40,4 +40,38 @@ return {
 		expect.equal(Override.Format("Custom", nil, "FFCA28"), "|FFCA28")
 		expect.equal(Override.Parse(Override.Format("Custom", "9", "00FF00")).Hex, "00FF00")
 	end,
+
+	["star takes a part from the theme"] = function(expect)
+		local icon = Override.Parse("*|FFCA28")
+		expect.equal(icon.Kind, "Custom")
+		expect.equal(icon.Icon, Override.THEME)
+		expect.equal(icon.Hex, "FFCA28")
+
+		local hex = Override.Parse("|*")
+		expect.equal(hex.Icon, nil)
+		expect.equal(hex.Hex, Override.THEME)
+		expect.equal(Override.Parse("*|*").Kind, "Auto")
+		expect.equal(Override.Parse("**|").Kind, "Auto")
+	end,
+
+	["two theme parts format to nothing"] = function(expect)
+		expect.equal(Override.Format("Custom", "*", "*"), nil)
+		expect.equal(Override.Format("Custom", "*", nil), "*|")
+		expect.equal(Override.Format("Custom", "7", "*"), "7|*")
+	end,
+
+	["resolve fills theme parts from the rule"] = function(expect)
+		local rule = { Text = "a", Mode = "Strict", Icon = "42", Hex = "00FF00" }
+		local icon, hex = Override.Resolve(Override.Parse("*|FFCA28"), rule)
+		expect.equal(icon, "42")
+		expect.equal(hex, "FFCA28")
+
+		icon, hex = Override.Resolve(Override.Parse("9|*"), nil)
+		expect.equal(icon, "9")
+		expect.equal(hex, nil)
+
+		icon, hex = Override.Resolve(Override.Parse("|*"), rule)
+		expect.equal(icon, nil)
+		expect.equal(hex, "00FF00")
+	end,
 }

@@ -583,4 +583,27 @@ function Themes.FindBuiltin(name: string): Theme?
 	return nil
 end
 
+--[=[
+	@param icon string -- a cleaned icon (Rules.CleanIcon)
+	@return string -- a short name to show: "folder-<first name>" for a built-in theme's icon, the
+		file name for a Studio icon, else the id
+]=]
+function Themes.IconName(icon: string): string
+	if string.sub(icon, 1, 11) == "rbxasset://" then
+		return string.match(icon, "([^/]+)%.%w+$") or icon
+	end
+
+	for _, theme in Builtin do
+		for _, entry in theme.Rules do
+			if entry.Icon == icon then
+				local first = string.match(entry.Text, "^%s*([^,]-)%s*,") or entry.Text
+
+				return "folder-" .. string.gsub(string.lower(first), "%s+", "-")
+			end
+		end
+	end
+
+	return icon
+end
+
 return Themes

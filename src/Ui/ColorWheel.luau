@@ -68,9 +68,10 @@ end
 	@param hex () -> string -- the color now, as RRGGBB; the wheel follows it while nothing is dragged
 	@param commit (hex: string) -> () -- called with RRGGBB when a drag ends
 	@param order number -- LayoutOrder
+	@param clear (() -> ())? -- when given, a "No tint" chip under the preview calls it
 	@return Frame
 ]=]
-local function ColorWheel(hex: () -> string, commit: (string) -> (), order: number): any
+local function ColorWheel(hex: () -> string, commit: (string) -> (), order: number, clear: (() -> ())?): any
 	local h0, s0, v0 = Color3.fromHex(vide.untrack(hex)):ToHSV()
 	local hue, saturation, value = vide.source(h0), vide.source(s0), vide.source(v0)
 	local dragging: string? = nil
@@ -229,6 +230,24 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.L) }),
 			create("UIStroke")({ Color = Style.Stroke, Thickness = 1 }),
 		}),
+		if clear
+			then create("TextButton")({
+				Size = UDim2.fromOffset(0, Style.Height.Inline),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Position = UDim2.fromOffset(SIZE + BAR + Style.Space.M * 2, 40 + Style.Space.M),
+				BackgroundColor3 = Style.Header,
+				Text = "No tint",
+				TextColor3 = Style.TextDim,
+				TextSize = Style.Size.Caption,
+				Font = Enum.Font.BuilderSansMedium,
+				Activated = clear,
+				create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.M) }),
+				create("UIPadding")({
+					PaddingLeft = UDim.new(0, Style.Space.M),
+					PaddingRight = UDim.new(0, Style.Space.M),
+				}),
+			})
+			else nil,
 	})
 end
 

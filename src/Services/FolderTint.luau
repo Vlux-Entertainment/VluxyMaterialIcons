@@ -318,21 +318,6 @@ local function picker(library: Library.Library, packages: boolean): Picker
 
 		local value = instance:GetAttribute(Override.Attribute)
 		local override = Override.Parse(value)
-
-		if override.Kind == "Off" then
-			return false
-		elseif override.Kind == "Custom" then
-			local key = value :: string
-			local custom = customs[key]
-
-			if not custom then
-				custom = { Text = "", Mode = "Strict", Icon = override.Icon, Hex = override.Hex }
-				customs[key] = custom
-			end
-
-			return custom :: Rules.Rule
-		end
-
 		local known = matched[instance.Name]
 
 		if known == nil then
@@ -340,6 +325,24 @@ local function picker(library: Library.Library, packages: boolean): Picker
 
 			matched[instance.Name] = found
 			known = found
+		end
+
+		if override.Kind == "Off" then
+			return false
+		elseif override.Kind == "Custom" then
+			-- theme parts depend on the name's rule, so they key by name too
+			local text = value :: string
+			local key = if string.find(text, Override.THEME, 1, true) then `{text}|{instance.Name}` else text
+			local custom = customs[key]
+
+			if not custom then
+				local icon, hex = Override.Resolve(override, if known then known :: Rules.Rule else nil)
+
+				custom = { Text = "", Mode = "Strict", Icon = icon, Hex = hex }
+				customs[key] = custom
+			end
+
+			return custom :: Rules.Rule
 		end
 
 		return known :: Rules.Rule | false

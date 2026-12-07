@@ -3,8 +3,8 @@
 
 --[=[
 	The Folders page's properties pane, pinned under the tree while Studio's selection holds folders or
-	models: Auto / Custom / Off, a custom icon and colour, and what the theme would give. A change
-	writes only its own part to everything selected, as one undo step.
+	models. Each row shows the current look and where it comes from; an edit overrides only that
+	property on everything selected and still managed, as one undo step.
 
 	@class OverridePane
 ]=]
@@ -12,21 +12,23 @@
 local ColorWheel = require("./ColorWheel")
 local Hex = require("../Pure/Hex")
 local Hint = require("./Hint")
+local Icon = require("./Icons")
 local IconPicker = require("./IconPicker")
 local Kit = require("./Kit")
 local Library = require("../Pure/Library")
 local Override = require("../Pure/Override")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
+local StudioIcons = require("../Pure/StudioIcons")
 local Style = require("./Style")
 local ThemeActions = require("../Services/ThemeActions")
+local Themes = require("../Pure/Themes")
 local vide = require("../Packages/vide")
 
 local create = vide.create :: any
 local Selection = game:GetService("Selection")
 
 local FIELD = Style.Field
-local HEADER = Style.Header
 local DIM = Style.TextDim
 local FAINT = Style.TextFaint
 local ACCENT = Style.Accent
@@ -34,6 +36,23 @@ local SHARE = 0.25
 local MIN_HEIGHT = 170
 local LABEL_WIDTH = 84
 local NO_TINT = "2A2C32"
+local THEME = Override.THEME
+local MIXED = "—"
+local CHECK = Style.Icon.M
+
+-- where a shown part comes from, and its value; Theme is the theme's value either way
+type Part = { Source: string, Value: string?, Theme: string? }
+type Look = { Instance: Instance, Managed: boolean, Icon: Part, Hex: Part }
+
+local classIcons: { [string]: string } = {}
+
+for _, set in StudioIcons.Sets do
+	if set.Name == "Classes" then
+		for _, entry in set.Icons do
+			classIcons[entry.Name] = StudioIcons.Uri(set, entry)
+		end
+	end
+end
 
 local corner = Kit.Corner
 local padding = Kit.Padding
@@ -122,54 +141,80 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		update()
 	end
 
-	--[[ @return { Override.Override } -- the override of each selected item ]]
-	local function overrides(): { Override.Override }
-		local found = {}
-
-		for _, instance in selected() do
-			table.insert(found, Override.Parse(instance:GetAttribute(Override.Attribute)))
+	--[[
+		@param value string? -- the override's part, Override.THEME, or nil for none
+		@param theme string? -- what the theme gives for it
+		@param auto boolean -- whether the item has no custom look
+		@return Part
+	]]
+	local function part(value: string?, theme: string?, auto: boolean): Part
+		if auto or value == THEME then
+			return { Source = "Theme", Value = theme, Theme = theme }
 		end
 
-		return found
+		return { Source = if value then "Custom" else "None", Value = value, Theme = theme }
+	end
+
+	--[[ @return { Look } -- each selected item's current look, with the theme the place uses ]]
+	local looks = vide.derive(function(): { Look }
+		local library = Store.Library(store)
+		local applied = store.Applied()
+		local out = {}
+
+		library.Active = if applied ~= "" then applied else library.Active
+
+		for _, instance in selected() do
+			local override = Override.Parse(instance:GetAttribute(Override.Attribute))
+			local rule = Library.Match(library, instance.Name)
+			local auto = override.Kind ~= "Custom"
+
+			table.insert(out, {
+				Instance = instance,
+				Managed = override.Kind ~= "Off",
+				Icon = part(override.Icon, rule and rule.Icon, auto),
+				Hex = part(override.Hex, rule and rule.Hex, auto),
+			})
+		end
+
+		return out
+	end)
+
+	--[[ @return { Look } -- the looks of the items an edit may change: the managed ones ]]
+	local function editable(): { Look }
+		local out = {}
+
+		for _, look in looks() do
+			if look.Managed then
+				table.insert(out, look)
+			end
+		end
+
+		return out
 	end
 
 	--[[
-		@param read (Override.Override) -> string?
-		@return string? -- the value every selected item shares
+		@param key string -- "Icon" or "Hex"
+		@return Part? -- the part every managed item shows, nil when there are none
 		@return boolean -- true when they differ
 	]]
-	local function shared(read: (Override.Override) -> string?): (string?, boolean)
-		local all = overrides()
-		local first = if all[1] then read(all[1]) else nil
+	local function shared(key: string): (Part?, boolean)
+		local all = editable()
+		local first: Part? = if all[1] then (all[1] :: any)[key] else nil
 
-		for _, override in all do
-			if read(override) ~= first then
-				return nil, true
+		for _, look in all do
+			local now: Part = (look :: any)[key]
+
+			if first and (now.Source ~= first.Source or now.Value ~= first.Value) then
+				return first, true
 			end
 		end
 
 		return first, false
 	end
 
-	--[[ @return string? -- the selection's common kind, nil when mixed ]]
-	local function kind(): string?
-		return (shared(function(override)
-			return override.Kind
-		end))
-	end
-
-	--[[ @return string?, boolean -- the common custom icon, and whether the icons differ ]]
-	local function icon(): (string?, boolean)
-		return shared(function(override)
-			return override.Icon
-		end)
-	end
-
-	--[[ @return string?, boolean -- the common custom tint, and whether the tints differ ]]
-	local function hex(): (string?, boolean)
-		return shared(function(override)
-			return override.Hex
-		end)
+	--[[ @return boolean -- whether no selected item is managed, which greys the icon and colour rows ]]
+	local function unmanaged(): boolean
+		return #editable() == 0
 	end
 
 	--[[ @return boolean -- whether a folder is selected; only folders take a tint ]]
@@ -183,59 +228,128 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		return false
 	end
 
-	--[[ Sets the given part of everything selected. ]]
-	local function setOverride(newKind: string, newIcon: string?, newHex: string?)
-		actions.SetOverride(vide.untrack(selected), newKind, newIcon, newHex)
+	--[[ @return boolean -- whether the colour row is greyed ]]
+	local function noTint(): boolean
+		return unmanaged() or not hasFolder()
 	end
 
-	--[[ @return Rules.Rule?, boolean -- the rule the applied (else picked) theme gives all, and whether they differ ]]
-	local function themeGives(): (Rules.Rule?, boolean)
-		local library = Store.Library(store)
-		local applied = store.Applied()
+	--[[ @return string -- the class icon of the first selected item ]]
+	local function classIcon(): string
+		local first = selected()[1]
 
-		library.Active = if applied ~= "" then applied else library.Active
-
-		local all = selected()
-		local first = if all[1] then Library.Match(library, all[1].Name) else nil
-
-		for _, instance in all do
-			if Library.Match(library, instance.Name) ~= first then
-				return nil, true
-			end
-		end
-
-		return first, false
+		return if first then classIcons[first.ClassName] or classIcons.Folder else ""
 	end
 
-	--[[ @return TextButton -- one segment of Auto / Custom / Off; lit only when all share it ]]
-	local function segment(name: string, hint: string): any
-		local function on(): boolean
-			return kind() == name
+	--[[ Sets one part on every managed item selected; nil keeps that part, "" sets none. ]]
+	local function setPart(icon: string?, hex: string?)
+		local targets = {}
+
+		for _, look in vide.untrack(editable) do
+			table.insert(targets, look.Instance)
 		end
 
-		return Kit.Button({
-			Text = name,
-			Hint = hint,
-			Width = Style.ApplyWidth,
-			Color = function()
-				return if on() then Style.AccentStrong else HEADER
+		actions.SetOverride(targets, "Custom", icon, hex)
+	end
+
+	--[[ Commits a typed hex: a new colour writes it, "none" (or a blank, unless mixed) clears it. ]]
+	local function commitHex(text: string)
+		if vide.untrack(noTint) then
+			return
+		end
+
+		local now, mixed = vide.untrack(function()
+			return shared("Hex")
+		end)
+		local value = if now then now.Value else nil
+		local parsed = Hex.Parse(text)
+		local blank = string.match(text, "^%s*$") ~= nil
+		local cleared = string.lower(text) == "none" or (blank and not mixed)
+
+		-- focus leaving without a change writes nothing, so it adds no undo step
+		if parsed and (parsed ~= value or mixed) then
+			setPart(nil, parsed)
+		elseif cleared and (value ~= nil or mixed) then
+			setPart(nil, "")
+		end
+	end
+
+	--[[
+		@param key string -- "Icon" or "Hex"
+		@return TextLabel -- where the part comes from: Theme, Custom, None or Mixed
+	]]
+	local function tag(key: string): any
+		return create("TextLabel")({
+			Size = UDim2.fromOffset(0, Style.Height.Inline),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Text = function()
+				local now, mixed = shared(key)
+
+				return if mixed then "Mixed" elseif now then now.Source else ""
 			end,
-			TextColor = function()
-				return if on() then Style.White else DIM
+			TextColor3 = FAINT,
+			TextSize = Style.Size.Caption,
+			Font = Enum.Font.BuilderSans,
+			LayoutOrder = 3,
+		})
+	end
+
+	--[[
+		@param key string -- "Icon" or "Hex"
+		@param describe (string?) -> string -- names the theme's value for the hint
+		@return TextButton -- the arrow that puts the part back to the theme's, shown while one is custom
+	]]
+	local function reset(key: string, describe: (string?) -> string): any
+		return create("TextButton")({
+			Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+			BackgroundTransparency = 1,
+			Text = "",
+			LayoutOrder = 4,
+			Visible = function()
+				for _, look in editable() do
+					if (look :: any)[key].Source ~= "Theme" then
+						return true
+					end
+				end
+
+				return false
 			end,
 			Activated = function()
-				setOverride(name)
+				if key == "Icon" then
+					setPart(THEME, nil)
+				else
+					setPart(nil, THEME)
+				end
 			end,
+			Hint.On(function()
+				local all = editable()
+				local theme: string? = if all[1] then (all[1] :: any)[key].Theme else nil
+
+				for _, look in all do
+					if (look :: any)[key].Theme ~= theme then
+						return "Back to theme"
+					end
+				end
+
+				return `Back to theme ({describe(theme)})`
+			end),
+			Icon("Refresh", {
+				Size = UDim2.fromOffset(Style.Icon.S, Style.Icon.S),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				ImageColor3 = DIM,
+			}),
 		})
 	end
 
 	--[[
 		@param name string
 		@param children { any }
-		@param visible (() -> boolean)?
+		@param greyed () -> boolean
+		@param hint (string | () -> string)?
 		@return Frame -- one property row: its name in the label column, then its controls
 	]]
-	local function property(name: string, children: { any }, visible: (() -> boolean)?): any
+	local function property(name: string, children: { any }, greyed: () -> boolean, hint: any?): any
 		table.insert(
 			children,
 			1,
@@ -243,7 +357,9 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 				Size = UDim2.fromOffset(LABEL_WIDTH, Style.Height.Inline),
 				BackgroundTransparency = 1,
 				Text = name,
-				TextColor3 = DIM,
+				TextColor3 = function()
+					return if greyed() then Style.Off else DIM
+				end,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -251,97 +367,261 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 			})
 		)
 		table.insert(children, list(Style.Space.M, true))
+		table.insert(children, Hint.On(hint or ""))
 
 		return create("Frame")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundTransparency = 1,
 			LayoutOrder = Kit.NextOrder(),
-			Visible = visible or true,
 			table.unpack(children),
 		})
-	end
-
-	--[[ @return Frame -- a row of controls sized to its content ]]
-	local function group(children: { any }): any
-		table.insert(children, list(Style.Space.M, true))
-
-		return create("Frame")({
-			Size = UDim2.fromOffset(0, Style.Height.Inline),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			LayoutOrder = Kit.NextOrder(),
-			table.unpack(children),
-		})
-	end
-
-	--[[ Commits a typed hex: a new colour writes it, "none" (or a blank, unless mixed) clears it. ]]
-	local function commitHex(text: string)
-		local now, mixed = vide.untrack(hex)
-		local parsed = Hex.Parse(text)
-		local blank = string.match(text, "^%s*$") ~= nil
-		local cleared = string.lower(text) == "none" or (blank and not mixed)
-
-		-- focus leaving without a change writes nothing, so it adds no undo step
-		if parsed and (parsed ~= now or mixed) then
-			setOverride("Custom", nil, parsed)
-		elseif cleared and (now ~= nil or mixed) then
-			setOverride("Custom", nil, "")
-		end
 	end
 
 	trackSelection()
 
-	--[[ @return TextButton -- the icon preview that opens the picker ]]
-	local function iconButton(): any
-		return create("TextButton")({
-			Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-			BackgroundColor3 = FIELD,
-			Text = function()
-				local _, mixed = icon()
+	-- a greyed row keeps no picker open
+	vide.effect(function()
+		if unmanaged() then
+			pickingIcon(false)
+		end
 
-				return if mixed then "—" else ""
-			end,
-			TextColor3 = DIM,
-			TextSize = Style.Size.Body,
-			Font = Enum.Font.BuilderSansMedium,
-			LayoutOrder = 1,
-			Activated = function()
-				pickingColor(false)
-				pickingIcon(not pickingIcon())
-			end,
-			Hint.On("Pick an icon for these"),
-			corner(Style.Radius.S),
-			Kit.Stroke(function()
-				return if pickingIcon() then ACCENT else Style.InputStroke
-			end),
-			create("ImageLabel")({
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				Image = function()
-					local id = icon()
+		if noTint() then
+			pickingColor(false)
+		end
+	end)
 
-					return if id then Rules.IconUri(id) else ""
-				end,
-			}),
-		})
+	--[[ @return string? -- the icon the picker outlines: the shown one, "" while they differ ]]
+	local function shownIcon(): string?
+		local now, mixed = shared("Icon")
+
+		return if mixed then "" elseif now then now.Value else nil
 	end
 
-	--[[ @return TextLabel -- what the icon row says beside its preview ]]
-	local function iconNote(): any
-		return create("TextLabel")({
-			Size = UDim2.fromOffset(0, Style.Height.Inline),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			Text = function()
-				local id, mixed = icon()
+	--[[ @return Frame -- the icon row: preview, name, source and reset ]]
+	local function iconRow(): any
+		--[[ Opens or closes the picker. ]]
+		local function open()
+			if not vide.untrack(unmanaged) then
+				pickingColor(false)
+				pickingIcon(not pickingIcon())
+			end
+		end
 
-				return if mixed then "Mixed" elseif id then "Click to change" else "None"
-			end,
-			TextColor3 = FAINT,
-			TextSize = Style.Size.Caption,
-			Font = Enum.Font.BuilderSans,
-			LayoutOrder = 2,
-		})
+		return property("Icon", {
+			create("TextButton")({
+				Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+				BackgroundColor3 = FIELD,
+				Text = function()
+					local _, mixed = shared("Icon")
+
+					return if mixed and not unmanaged() then MIXED else ""
+				end,
+				TextColor3 = DIM,
+				TextSize = Style.Size.Body,
+				Font = Enum.Font.BuilderSansMedium,
+				LayoutOrder = 1,
+				Activated = open,
+				Hint.On("Pick an icon"),
+				corner(Style.Radius.S),
+				Kit.Stroke(function()
+					return if pickingIcon() then ACCENT else Style.InputStroke
+				end),
+				create("ImageLabel")({
+					Size = UDim2.fromOffset(Style.Icon.M, Style.Icon.M),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					BackgroundTransparency = 1,
+					ImageTransparency = function()
+						return if unmanaged() then 0.5 else 0
+					end,
+					Image = function()
+						local now, mixed = shared("Icon")
+
+						if unmanaged() or not now or not now.Value then
+							return if mixed then "" else classIcon()
+						end
+
+						return if mixed then "" else Rules.IconUri(now.Value)
+					end,
+				}),
+			}),
+			create("TextButton")({
+				Size = UDim2.fromOffset(0, Style.Height.Inline),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				Text = function()
+					local now, mixed = shared("Icon")
+					local first = selected()[1]
+
+					return if mixed
+						then MIXED
+						elseif now and now.Value then Themes.IconName(now.Value)
+						elseif first then first.ClassName
+						else "None"
+				end,
+				TextColor3 = function()
+					return if unmanaged() then Style.Off else Style.Text
+				end,
+				TextSize = Style.Size.Body,
+				Font = Enum.Font.BuilderSans,
+				LayoutOrder = 2,
+				Activated = open,
+			}),
+			tag("Icon"),
+			reset("Icon", function(theme: string?): string
+				return if theme then Themes.IconName(theme) else "no icon"
+			end),
+		}, unmanaged)
+	end
+
+	--[[ @return string -- what the hex box shows: the shown tint, "none", or blank while they differ ]]
+	local function hexText(): string
+		local now, mixed = shared("Hex")
+
+		return if mixed then "" elseif now and now.Value then "#" .. now.Value else "none"
+	end
+
+	--[[ @return Frame -- the colour row: swatch, hex box, source and reset ]]
+	local function colorRow(): any
+		return property(
+			"Colour",
+			{
+				create("TextButton")({
+					Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+					BackgroundColor3 = function()
+						local now, mixed = shared("Hex")
+
+						return Color3.fromRGB(Hex.ToRgb(if now and now.Value and not mixed then now.Value else NO_TINT))
+					end,
+					BackgroundTransparency = function()
+						return if noTint() then 0.6 else 0
+					end,
+					Text = function()
+						local _, mixed = shared("Hex")
+
+						return if mixed and not noTint() then MIXED else ""
+					end,
+					TextColor3 = DIM,
+					TextSize = Style.Size.Body,
+					LayoutOrder = 1,
+					Activated = function()
+						if not noTint() then
+							pickingIcon(false)
+							pickingColor(not pickingColor())
+						end
+					end,
+					corner(Style.Radius.S),
+					Kit.Stroke(function()
+						return if pickingColor() then ACCENT else Style.InputStroke
+					end),
+				}),
+				create("TextBox")({
+					Size = UDim2.fromOffset(Style.HexWidth, Style.Height.Inline),
+					BackgroundColor3 = FIELD,
+					Text = hexText,
+					PlaceholderText = "mixed",
+					PlaceholderColor3 = FAINT,
+					TextColor3 = function()
+						return if noTint() then Style.Off else Style.Text
+					end,
+					TextEditable = function()
+						return not noTint()
+					end,
+					TextSize = Style.Size.Body,
+					Font = Enum.Font.BuilderSans,
+					ClearTextOnFocus = false,
+					ClipsDescendants = true,
+					LayoutOrder = 2,
+					corner(Style.Radius.S),
+					vide.action(function(instance: Instance)
+						local box = instance :: TextBox
+						local stroke = Instance.new("UIStroke")
+
+						stroke.Color = Style.InputStroke
+						stroke.Parent = box
+						-- on the box's own signals, so Destroy of the box ends them
+						box.Focused:Connect(function()
+							stroke.Color = ACCENT
+						end)
+						box.FocusLost:Connect(function()
+							stroke.Color = Style.InputStroke
+							commitHex(box.Text)
+							box.Text = vide.untrack(hexText)
+						end)
+					end),
+				}),
+				tag("Hex"),
+				reset("Hex", function(theme: string?): string
+					return if theme then "#" .. theme else "no tint"
+				end),
+			},
+			noTint,
+			function()
+				return if hasFolder() then "" else "Only folders can be tinted"
+			end
+		)
+	end
+
+	--[[ @return string -- "On", "Off" or "Mixed": whether Apply may set the selected items ]]
+	local function managedState(): string
+		local on = #editable()
+
+		return if on == #looks() then "On" elseif on == 0 then "Off" else "Mixed"
+	end
+
+	--[[ Ticks or unticks Managed: off opts everything out, on brings back the opted-out ones. ]]
+	local function toggleManaged()
+		if vide.untrack(managedState) == "On" then
+			actions.SetOverride(vide.untrack(selected), "Off")
+
+			return
+		end
+
+		local off = {}
+
+		for _, look in vide.untrack(looks) do
+			if not look.Managed then
+				table.insert(off, look.Instance)
+			end
+		end
+
+		actions.SetOverride(off, "Auto")
+	end
+
+	--[[ @return Frame -- the Managed row: a tri-state checkbox ]]
+	local function managedRow(): any
+		return property("Managed", {
+			create("TextButton")({
+				Size = UDim2.fromOffset(CHECK, CHECK),
+				BackgroundColor3 = function()
+					return if managedState() == "On" then Style.AccentStrong else FIELD
+				end,
+				Text = function()
+					return if managedState() == "Mixed" then MIXED else ""
+				end,
+				TextColor3 = Style.Text,
+				TextSize = Style.Size.Caption,
+				Font = Enum.Font.BuilderSansBold,
+				AutoButtonColor = false,
+				LayoutOrder = 1,
+				Activated = toggleManaged,
+				corner(Style.Radius.S),
+				Kit.Stroke(function()
+					return if managedState() == "On" then Style.AccentStrong else Style.InputStroke
+				end),
+				Icon("Check", {
+					Size = UDim2.fromOffset(CHECK - 2, CHECK - 2),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					ImageColor3 = Style.White,
+					Visible = function()
+						return managedState() == "On"
+					end,
+				}),
+			}),
+		}, function()
+			return false
+		end, "Let Apply set this icon and colour")
 	end
 
 	return create("Frame")({
@@ -402,93 +682,30 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 			ScrollBarImageColor3 = Style.ScrollBar,
 			padding(Style.Space.M, Style.Space.S),
 			list(Style.Space.S),
-			property("State", {
-				group({
-					segment("Auto", "Use the theme"),
-					segment("Custom", "Give these their own icon or colour"),
-					segment("Off", "Apply never changes these"),
-				}),
-			}),
-			property("Icon", { iconButton(), iconNote() }),
-			property("Colour", {
-				create("TextButton")({
-					Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-					BackgroundColor3 = function()
-						return Color3.fromRGB(Hex.ToRgb(hex() or NO_TINT))
-					end,
-					Text = "",
-					LayoutOrder = 1,
-					Activated = function()
-						pickingIcon(false)
-						pickingColor(not pickingColor())
-					end,
-					Hint.On("Pick a colour for these"),
-					corner(Style.Radius.S),
-					Kit.Stroke(function()
-						return if pickingColor() then ACCENT else Style.InputStroke
-					end),
-				}),
-				Kit.Field(function()
-					local now, mixed = hex()
-
-					return if mixed then "" elseif now then "#" .. now else "none"
-				end, Style.HexWidth, commitHex, "mixed"),
-			}, hasFolder),
-			property("Theme gives", {
-				create("Frame")({
-					Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-					BackgroundColor3 = function()
-						local rule = themeGives()
-
-						return Color3.fromRGB(Hex.ToRgb(if rule and rule.Hex then rule.Hex else NO_TINT))
-					end,
-					BackgroundTransparency = 0.3,
-					LayoutOrder = 1,
-					Visible = function()
-						return (themeGives()) ~= nil
-					end,
-					corner(Style.Radius.S),
-					create("ImageLabel")({
-						Size = UDim2.fromScale(1, 1),
-						BackgroundTransparency = 1,
-						ImageTransparency = 0.3,
-						Image = function()
-							local rule = themeGives()
-
-							return if rule and rule.Icon then Rules.IconUri(rule.Icon) else ""
-						end,
-					}),
-				}),
-				create("TextLabel")({
-					Size = UDim2.fromOffset(0, Style.Height.Inline),
-					AutomaticSize = Enum.AutomaticSize.X,
-					BackgroundTransparency = 1,
-					Text = function()
-						local rule, differ = themeGives()
-
-						return if differ then "Varies" elseif rule then "On Auto" else "Nothing"
-					end,
-					TextColor3 = FAINT,
-					TextSize = Style.Size.Caption,
-					Font = Enum.Font.BuilderSans,
-					LayoutOrder = 2,
-				}),
-				Hint.On("What the applied theme would give these on Auto"),
-			}),
+			iconRow(),
+			colorRow(),
+			managedRow(),
 			vide.show(pickingIcon, function()
-				return Kit.Own(IconPicker(function()
-					return (icon())
-				end, function(id: string?)
-					setOverride("Custom", id or "")
+				return Kit.Own(IconPicker(shownIcon, function(id: string?)
+					setPart(id or "", nil)
 					pickingIcon(false)
 				end))
 			end),
 			vide.show(pickingColor, function()
-				return Kit.Own(ColorWheel(function()
-					return hex() or "FFFFFF"
-				end, function(picked)
-					setOverride("Custom", nil, picked)
-				end, Kit.NextOrder()))
+				return Kit.Own(ColorWheel(
+					function()
+						local now, mixed = shared("Hex")
+
+						return if now and now.Value and not mixed then now.Value else "FFFFFF"
+					end,
+					function(picked)
+						setPart(nil, picked)
+					end,
+					Kit.NextOrder(),
+					function()
+						setPart(nil, "")
+					end
+				))
 			end),
 		}),
 	})
