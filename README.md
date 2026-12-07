@@ -19,6 +19,10 @@ Copy a built-in theme to edit it. A rule lists names (matched as whole words, so
 matches "sound"), a colour and an icon; the first matching rule wins. Share a theme to make it
 available to everyone who opens the place.
 
+To make an exception, select folders or models in the Explorer: a bar appears at the bottom of the
+panel. Pick **Opt out** so Apply never changes them, **Custom** to give them their own icon or
+colour, or **Auto** to hand them back to the theme.
+
 ## Develop
 
 Setup: `rokit install`, `npm run packages:refresh`, `npm run verify`. Build the plugin with

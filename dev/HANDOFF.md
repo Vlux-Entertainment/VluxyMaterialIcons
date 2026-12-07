@@ -17,6 +17,11 @@ How it works now:
   wins, an exact whole-name match beats a partial one.
 - Each styled instance keeps its previous look in one attribute, `VluxyMaterialIcons_Prev`
   (`""` = no icon and no tint, else `icon|RRGGBB`). Re-applying the same theme writes nothing.
+- Overrides: `VluxyMaterialIcons_Override` on a folder or model (`Pure/Override`): absent = Auto
+  (the theme decides), `"off"` = opt out (released like Default), `"icon|RRGGBB"` = custom look
+  (either part may be empty); junk counts as Auto. Set from the panel's selection bar (Explorer
+  selection) through `ThemeActions.SetOverride`, which restyles just those via `FolderTint.Refresh`
+  in one undo step.
 - Sharing: `ServerStorage.VluxyMaterialIconsConfig` holds the shared themes (each with its
   sharer's Roblox user id as `Owner`) and the applied theme, as JSON in one attribute. Written only
   by Share and Apply, editing only the user's own entries at write time; a corrupt or newer config

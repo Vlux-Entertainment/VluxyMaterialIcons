@@ -2,8 +2,8 @@
 
 --[=[
 	What the panel and the toolbar do to themes: pick, copy, delete, rename, share, edit rules and
-	Apply. It keeps the store, the place's shared themes and the applied record in step, and tells
-	the user what happened through `Say`, which a panel sets.
+	Apply, plus a folder's or model's own override. It keeps the store, the place's shared themes and
+	the applied record in step, and tells the user what happened through `Say`, which a panel sets.
 
 	@class ThemeActions
 ]=]
@@ -11,6 +11,7 @@
 local FolderTint = require("./FolderTint")
 local Library = require("../Pure/Library")
 local Lists = require("../Pure/Lists")
+local Override = require("../Pure/Override")
 local PlaceConfig = require("./PlaceConfig")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
@@ -30,6 +31,8 @@ local vide = require("../Packages/vide")
 	.ToggleShare (string) -> ()
 	.SetRules ({ Rules.Rule }) -> () -- replaces the picked custom theme's rules
 	.Apply () -> ()
+	.SetOverride (instances: { Instance }, kind: string, icon: string?, hex: string?) -> () -- kind is
+		"Auto", "Off" or "Custom"; for Custom a nil part keeps each one's own, "" clears it
 	.Flush () -> () -- writes rule edits still waiting for the place
 	.Destroy () -> () -- flushes; call when the plugin unloads
 	.Say (text: string, renamed: boolean) -> () -- set by a panel to show a short message; `renamed`
@@ -47,6 +50,7 @@ export type ThemeActions = {
 	ToggleShare: (string) -> (),
 	SetRules: ({ Rules.Rule }) -> (),
 	Apply: () -> (),
+	SetOverride: ({ Instance }, string, string?, string?) -> (),
 	Flush: () -> (),
 	Destroy: () -> (),
 	Say: (string, boolean) -> (),
@@ -56,6 +60,25 @@ export type ThemeActions = {
 local WRITE_DELAY = 1.5
 
 local ThemeActions = {}
+
+--[[
+	@param instance Instance
+	@return string? -- its icon now, cleaned, when it is an asset
+	@return string? -- its tint now as RRGGBB, for a tinted folder
+]]
+local function currentLook(instance: Instance): (string?, string?)
+	local read, icon = pcall(function()
+		return (instance :: any).ExplorerIconContent :: Content
+	end)
+	local tinted, tint = pcall(function()
+		return (instance :: any).IconTint :: Color3
+	end)
+	local uri = if read then icon.Uri or "" else ""
+	local hex = if instance:IsA("Folder") and tinted then string.upper(tint:ToHex()) else "000000"
+
+	-- black is a folder's untinted default
+	return if string.match(uri, "^rbxasset") then Rules.CleanIcon(uri) else nil, if hex ~= "000000" then hex else nil
+end
 
 --[=[
 	@param store Store.Store
@@ -343,6 +366,58 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		end
 	end
 
+	--[[
+		Writes or clears the override of every folder and model given and restyles them with the theme
+		the place uses, as one undo step. Custom starts from each one's current look, so nothing jumps.
+	]]
+	local function setOverride(instances: { Instance }, kind: string, icon: string?, hex: string?)
+		local targets: { Instance } = {}
+
+		for _, instance in instances do
+			if instance:IsA("Folder") or instance:IsA("Model") then
+				table.insert(targets, instance)
+			end
+		end
+
+		if #targets == 0 then
+			return
+		end
+
+		local applied = store.Applied()
+
+		tint.Refresh(targets, if applied ~= "" then applied else store.Active(), function()
+			for _, instance in targets do
+				local value: string? = Override.Format(kind)
+
+				if kind == "Custom" then
+					local old = Override.Parse(instance:GetAttribute(Override.Attribute))
+					local oldIcon, oldHex = old.Icon, old.Hex
+
+					if old.Kind ~= "Custom" then
+						oldIcon, oldHex = currentLook(instance)
+					end
+
+					value = Override.Format(
+						kind,
+						if icon == nil then oldIcon elseif icon == "" then nil else icon,
+						if hex == nil then oldHex elseif hex == "" then nil else hex
+					)
+				end
+
+				instance:SetAttribute(Override.Attribute, value)
+			end
+		end)
+
+		local count = #targets
+
+		say(
+			if kind == "Off"
+				then `Opted out {count}`
+				elseif kind == "Custom" then `Custom look on {count}`
+				else `Back to theme on {count}`
+		)
+	end
+
 	self = {
 		Changed = changed,
 		Shared = shared,
@@ -354,6 +429,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		ToggleShare = toggleShare,
 		SetRules = setRules,
 		Apply = apply,
+		SetOverride = setOverride,
 		Flush = flush,
 		Destroy = flush,
 		Say = function() end,

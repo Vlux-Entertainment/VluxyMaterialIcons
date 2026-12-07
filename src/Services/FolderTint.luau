@@ -3,7 +3,7 @@
 --[=[
 	Applies the library's rules to the place, only when asked: one sweep over every folder and model,
 	as one undo step. Icons are saved in the place, so every collaborator sees them; nothing runs in
-	the background. A rule sets a folder's `IconTint` and, when it has an icon, the `ExplorerIconContent` of a
+	the background. A folder's or model's own override (Override) wins over the theme. A rule sets a folder's `IconTint` and, when it has an icon, the `ExplorerIconContent` of a
 	folder or model. Models have no tint, so only icon rules touch them. The old values are kept in one
 	attribute, so losing the match (the Default theme) puts them back. Properties are only
 	written inside a pcall, so a Studio without them warns once instead of breaking the plugin.
@@ -15,6 +15,7 @@ local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
 local Hex = require("../Pure/Hex")
 local Library = require("../Pure/Library")
+local Override = require("../Pure/Override")
 local Rules = require("../Pure/Rules")
 local Store = require("../State/Store")
 local vide = require("../Packages/vide")
@@ -25,10 +26,13 @@ local vide = require("../Packages/vide")
 	.Apply (name: string, onDone: ((styled: number) -> ())?, before: (() -> ())?) -> () -- sweeps the
 		place now with the theme called `name` and calls back with how many got a rule (-1 when it stopped); `before` runs in
 		the sweep's undo step, before its writes. A later Apply's theme wins over an earlier one's.
+	.Refresh (instances: { Instance }, name: string, before: (() -> ())?) -> () -- restyles just these
+		with the theme called `name`, as one undo step; `before` runs in it, before its writes
 	.Destroy () -> ()
 ]=]
 export type FolderTint = {
 	Apply: (string, ((number) -> ())?, (() -> ())?) -> (),
+	Refresh: ({ Instance }, string, (() -> ())?) -> (),
 	Destroy: () -> (),
 }
 
@@ -53,6 +57,13 @@ local ROOTS = {
 }
 
 local FolderTint = {}
+
+--[=[
+	@prop Roots { string }
+	@within FolderTint
+	The services that hold the place's own content; Studio's and Roblox's UI live elsewhere.
+]=]
+FolderTint.Roots = ROOTS
 
 --[[
 	@param instance Instance
@@ -287,6 +298,54 @@ local function apply(instance: Instance, rule: Rules.Rule?, looks: { [Rules.Rule
 	return true
 end
 
+type Picker = (Instance) -> Rules.Rule | false
+
+--[[
+	@param library Library.Library -- with Active set to the theme to use
+	@param packages boolean -- whether to style inside packages too
+	@return Picker -- finds an instance's rule: none inside packages or when opted out, its override's
+		look when it has one, else the theme's; answers are reused across one sweep
+]]
+local function picker(library: Library.Library, packages: boolean): Picker
+	local matched: { [string]: Rules.Rule | false } = {}
+	local customs: { [string]: Rules.Rule } = {}
+	local packaged: { [Instance]: boolean } = {}
+
+	return function(instance: Instance): Rules.Rule | false
+		if not packages and inPackage(instance, packaged) then
+			return false
+		end
+
+		local value = instance:GetAttribute(Override.Attribute)
+		local override = Override.Parse(value)
+
+		if override.Kind == "Off" then
+			return false
+		elseif override.Kind == "Custom" then
+			local key = value :: string
+			local custom = customs[key]
+
+			if not custom then
+				custom = { Text = "", Mode = "Strict", Icon = override.Icon, Hex = override.Hex }
+				customs[key] = custom
+			end
+
+			return custom :: Rules.Rule
+		end
+
+		local known = matched[instance.Name]
+
+		if known == nil then
+			local found: Rules.Rule | false = Library.Match(library, instance.Name) or false
+
+			matched[instance.Name] = found
+			known = found
+		end
+
+		return known :: Rules.Rule | false
+	end
+end
+
 --[=[
 	Starts the service. Nothing in the place changes until Apply is called.
 
@@ -326,9 +385,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			-- renamed or deleted since Apply was pressed: matching nothing would strip every icon
 			error(`the theme "{wanted}" no longer exists, so nothing was changed`, 0)
 		end
-		local packages = vide.untrack(store.Packages)
-		local matched: { [string]: Rules.Rule | false } = {}
-		local packaged: { [Instance]: boolean } = {}
+		local pick = picker(library, vide.untrack(store.Packages))
 		local targets: { Instance } = {}
 		local picks: { Rules.Rule | false } = {}
 		local styled = 0
@@ -344,20 +401,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 				end
 
 				if isTarget(instance) then
-					local rule: Rules.Rule | false = false
-
-					if packages or not inPackage(instance, packaged) then
-						local known = matched[instance.Name]
-
-						if known == nil then
-							local found: Rules.Rule | false = Library.Match(library, instance.Name) or false
-
-							matched[instance.Name] = found
-							rule = found
-						else
-							rule = known :: Rules.Rule | false
-						end
-					end
+					local rule = pick(instance)
 
 					table.insert(targets, instance)
 					table.insert(picks, rule)
@@ -384,7 +428,12 @@ function FolderTint.new(store: Store.Store): FolderTint
 			local looks: { [Rules.Rule]: Look } = {}
 
 			for index, instance in targets do
-				if not apply(instance, picks[index] or nil, looks) then
+				-- an override set while this pass yielded wins over the rule picked earlier
+				local rule: Rules.Rule | false = if instance:GetAttribute(Override.Attribute) ~= nil
+					then pick(instance)
+					else picks[index]
+
+				if not apply(instance, if rule then rule else nil, looks) then
 					warnOnce()
 				end
 			end
@@ -451,6 +500,35 @@ function FolderTint.new(store: Store.Store): FolderTint
 				again = true
 			else
 				task.spawn(sweep)
+			end
+		end,
+		Refresh = function(instances, name, before)
+			local library = Store.Snapshot(store)
+
+			library.Active = name
+
+			local pick = picker(library, vide.untrack(store.Packages))
+			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
+			local ok, err = pcall(function()
+				if before then
+					before()
+				end
+
+				local looks: { [Rules.Rule]: Look } = {}
+
+				for _, instance in instances do
+					if isTarget(instance) and not apply(instance, pick(instance) or nil, looks) then
+						warnOnce()
+					end
+				end
+			end)
+
+			if recording then
+				ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+			end
+
+			if not ok then
+				warn(`[VluxyMaterialIcons] Change stopped: {err} (Ctrl+Z takes back what it changed)`)
 			end
 		end,
 		Destroy = function()
