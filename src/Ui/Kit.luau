@@ -23,7 +23,7 @@ Kit.RowHeight = Style.Height.Action
 Kit.ButtonGap = Style.Space.S
 Kit.TextX = Style.Space.M + Style.Swatch + Style.Space.M
 Kit.HeaderHeight = Style.Space.L + Style.Button + Style.Space.S
-Kit.ToastClearance = Style.Height.Inline + Style.Space.M
+Kit.ToastClearance = 2 * Style.Height.Action + Style.Space.M
 Kit.SearchAfter = 8
 
 local order = 0
@@ -72,6 +72,69 @@ function Kit.Stroke(color: any?): any
 		Thickness = 1,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
+end
+
+--[=[
+	Adds one 1 px border to a TextBox and connects the box's own signals, so Destroy of the box ends them.
+
+	@param quiet boolean? -- no border at rest, only while focused
+	@return any -- a vide action for a TextBox
+]=]
+function Kit.FocusStroke(quiet: boolean?): any
+	return vide.action(function(instance: Instance)
+		local box = instance :: TextBox
+		local stroke = Instance.new("UIStroke")
+
+		stroke.Thickness = 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = Style.InputStroke
+		stroke.Transparency = if quiet then 1 else 0
+		stroke.Parent = box
+
+		box.Focused:Connect(function()
+			stroke.Color = Style.Accent
+			stroke.Transparency = 0
+		end)
+		box.FocusLost:Connect(function()
+			stroke.Color = Style.InputStroke
+			stroke.Transparency = if quiet then 1 else 0
+		end)
+	end)
+end
+
+--[=[
+	Scrolls the nearest ScrollingFrame up so the bottom of `object` shows. It retries for a few
+	frames, because the canvas grows only after the layout settles and clamps the scroll until then.
+
+	@return any -- a vide action to put on the object itself
+]=]
+function Kit.ScrollIntoView(): any
+	return vide.action(function(instance: Instance)
+		task.spawn(function()
+			local object = instance :: GuiObject
+
+			for _ = 1, 10 do
+				task.wait()
+
+				local scroller = object.Parent and object:FindFirstAncestorWhichIsA("ScrollingFrame")
+
+				if not scroller then
+					return
+				end
+
+				local bottom = object.AbsolutePosition.Y
+					+ object.AbsoluteSize.Y
+					+ Style.Space.M
+					- (scroller.AbsolutePosition.Y + scroller.AbsoluteWindowSize.Y)
+
+				if bottom <= 0 then
+					return
+				end
+
+				scroller.CanvasPosition += Vector2.new(0, bottom)
+			end
+		end)
+	end)
 end
 
 --[=[
@@ -171,11 +234,19 @@ end
 	@return TextButton
 ]=]
 function Kit.Button(props: { [string]: any }): any
+	local hovered = vide.source(false)
+	local outline = props.Color == Style.Card
+
 	return create("TextButton")({
 		Size = UDim2.fromOffset(props.Width or 0, Style.Height.Inline),
 		AutomaticSize = if props.Width then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
-		BackgroundColor3 = props.Color or Style.Card,
-		BackgroundTransparency = if props.Color == Style.Card then 1 else 0,
+		BackgroundColor3 = function()
+			return if outline and hovered() then Style.Header else props.Color or Style.Card
+		end,
+		BackgroundTransparency = function()
+			return if outline and not hovered() then 1 else 0
+		end,
+		AutoButtonColor = false,
 		Text = props.Text,
 		TextColor3 = props.TextColor or Style.Text,
 		TextSize = Style.Size.Body,
@@ -183,10 +254,60 @@ function Kit.Button(props: { [string]: any }): any
 		Visible = if props.Visible == nil then true else props.Visible,
 		LayoutOrder = props.Order or Kit.NextOrder(),
 		Activated = props.Activated,
+		MouseEnter = function()
+			hovered(true)
+		end,
+		MouseLeave = function()
+			hovered(false)
+		end,
 		Kit.Corner(Style.Radius.M),
 		Hint.On(props.Hint or ""),
-		if props.Color == Style.Card then Kit.Stroke() else nil,
+		if outline then Kit.Stroke() else nil,
 		if props.Width then nil else Kit.Padding(Style.Space.M, 0),
+	})
+end
+
+--[=[
+	@param name string
+	@param size UDim2
+	@param chosen () -> boolean
+	@param activate () -> ()
+	@param textSize number? -- Style.Size.Body when nil
+	@return TextButton -- a tab: the chosen one shows its text and a 2 px Accent underline, the others fill on hover
+]=]
+function Kit.Tab(name: string, size: UDim2, chosen: () -> boolean, activate: () -> (), textSize: number?): any
+	local hovered = vide.source(false)
+
+	return create("TextButton")({
+		Size = size,
+		BackgroundColor3 = Style.Header,
+		BackgroundTransparency = function()
+			return if hovered() and not chosen() then 0 else 1
+		end,
+		AutoButtonColor = false,
+		Text = name,
+		TextColor3 = function()
+			return if chosen() or hovered() then Style.Text else Style.TextDim
+		end,
+		TextSize = textSize or Style.Size.Body,
+		Font = Enum.Font.BuilderSansMedium,
+		LayoutOrder = Kit.NextOrder(),
+		Activated = activate,
+		MouseEnter = function()
+			hovered(true)
+		end,
+		MouseLeave = function()
+			hovered(false)
+		end,
+		Kit.Corner(Style.Radius.S),
+		create("Frame")({
+			Size = UDim2.new(1, -2 * Style.Space.M, 0, 2),
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0.5, 1),
+			BackgroundColor3 = Style.Accent,
+			BorderSizePixel = 0,
+			Visible = chosen,
+		}),
 	})
 end
 
@@ -257,7 +378,7 @@ function Kit.Field(text: () -> string, width: number, commit: (string) -> (), pl
 		LayoutOrder = Kit.NextOrder(),
 		Hint.On(hint or ""),
 		Kit.Corner(Style.Radius.S),
-		Kit.Stroke(Style.InputStroke),
+		Kit.FocusStroke(),
 		vide.action(function(box: Instance)
 			local input = box :: TextBox
 
@@ -322,7 +443,7 @@ function Kit.RowButton(
 			return UDim2.new(1, -(if type(x) == "function" then x() else x), 0.5, 0)
 		end,
 		BackgroundColor3 = function()
-			return if armed() then Style.Danger else Style.InputStroke
+			return if armed() then Style.Danger else Style.ButtonHover
 		end,
 		BackgroundTransparency = function()
 			return if armed() or hovered() then 0 else 1
@@ -335,8 +456,6 @@ function Kit.RowButton(
 		end,
 		MouseLeave = function()
 			hovered(false)
-			cancelDisarm()
-			armed(false)
 		end,
 		Activated = function()
 			if not confirm or armed() then
@@ -369,17 +488,30 @@ function Kit.RowButton(
 end
 
 --[=[
-	@param color () -> Color3
+	@param color () -> Color3? -- nil shows an empty outlined square
 	@param icon () -> string? -- an image asset id
 	@return Frame -- the swatch at the left of a list row, centred: the tint, with the icon over it
 ]=]
-function Kit.Preview(color: () -> Color3, icon: () -> string?): any
+function Kit.Preview(color: () -> Color3?, icon: () -> string?): any
 	return create("Frame")({
 		Size = UDim2.fromOffset(Style.Swatch, Style.Swatch),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, Style.Space.M, 0.5, 0),
-		BackgroundColor3 = color,
+		BackgroundColor3 = function()
+			return color() or Style.Field
+		end,
+		BackgroundTransparency = function()
+			return if color() then 0 else 1
+		end,
 		Kit.Corner(Style.Radius.S),
+		create("UIStroke")({
+			Color = Style.InputStroke,
+			Thickness = 1,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Enabled = function()
+				return color() == nil
+			end,
+		}),
 		create("ImageLabel")({
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -412,7 +544,7 @@ function Kit.SearchBox(query: vide.Source<string>, placeholder: string?, onEnter
 		ClearTextOnFocus = false,
 		LayoutOrder = Kit.NextOrder(),
 		Kit.Corner(Style.Radius.S),
-		Kit.Stroke(Style.InputStroke),
+		Kit.FocusStroke(),
 		create("UIPadding")({ PaddingLeft = UDim.new(0, 26), PaddingRight = UDim.new(0, Style.Space.M) }),
 		Icon("Search", {
 			Size = UDim2.fromOffset(Style.Icon.M, Style.Icon.M),

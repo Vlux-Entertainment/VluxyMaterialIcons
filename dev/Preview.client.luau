@@ -2,9 +2,14 @@
 	Dev-only play-test harness: `default.project.json` puts this LocalScript in StarterPlayerScripts
 	and a copy of the source in ReplicatedStorage.VMI_PreviewSource, so pressing Play shows the panel.
 	It mounts at the plugin's size (545 wide, full height) with a fake plugin; Apply and Save print.
+	Theme: set the attribute `Theme` ("Dark" or "Light") on this script, or `VMI_Theme` on ReplicatedStorage,
+	before Play; it is read once, before any Ui module loads. Default Dark.
 	The real plugin never does this: `plugin.project.json` builds only `src`.
 ]]
 local root = game:GetService("ReplicatedStorage"):WaitForChild("VMI_PreviewSource", 10)
+require(root.Ui.Style).Use(
+	(script:GetAttribute("Theme") or game:GetService("ReplicatedStorage"):GetAttribute("VMI_Theme") or "Dark") :: string
+)
 local gui = Instance.new("ScreenGui")
 gui.Name = "VMI_Preview"
 gui.ResetOnSpawn = false

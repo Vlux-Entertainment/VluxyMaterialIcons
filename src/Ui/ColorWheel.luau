@@ -10,6 +10,7 @@
 
 local AssetService = game:GetService("AssetService")
 
+local Kit = require("./Kit")
 local Style = require("./Style")
 local vide = require("../Packages/vide")
 
@@ -160,6 +161,7 @@ local function ColorWheel(hex: () -> string, commit: (string) -> (), order: numb
 		Size = UDim2.new(1, 0, 0, SIZE),
 		BackgroundTransparency = 1,
 		LayoutOrder = order,
+		Kit.ScrollIntoView(),
 		create("ImageButton")({
 			Size = UDim2.fromOffset(SIZE, SIZE),
 			BackgroundTransparency = 1,

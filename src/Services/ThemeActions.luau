@@ -205,7 +205,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		end
 	end
 
-	--[[ Deletes the custom theme called `name`; the panel falls back to MaterialIcons. ]]
+	--[[ Deletes the custom theme called `name`; the panel picks the theme above it, or below, or MaterialIcons. ]]
 	local function deleteCustom(name: string)
 		if pending == name then
 			-- the theme goes, so its waiting edits need not be written
@@ -243,7 +243,9 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		store.Custom(kept)
 
 		if store.Active() == name then
-			pick(Themes.Builtin[1].Name)
+			local near = kept[index - 1] or kept[index]
+
+			pick(if near then near.Name else Themes.Builtin[1].Name)
 		end
 
 		Store.Save(store)

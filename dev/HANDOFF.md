@@ -63,11 +63,11 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
 3. Folders page. Done. Opt-out keeps the custom look (`off|icon|hex`); override toasts say
    "Ctrl+Z undoes it" (no Undo button: it could not be proven through Studio MCP). Stage 6 must
    hand-test Ctrl+Z and the "Custom" tag hint in the real plugin.
-4. Visual polish to the style rules; Studio light and dark themes; hover hints. Carry-overs: hover
-   and focus states missing on rows, tabs and fields; blank swatch on an empty theme; long hints
-   cover controls; after a delete pick the neighbour row; the icon picker keeps a tall empty grid on
-   no match; the toast covers the last rule rows; Folders toast placement; icon picker clipped at the
-   panel bottom; the search hint covers the tab bar; menu trims.
+4. Visual polish. Done. Focus rings, hover per STYLE, delete arm, scroll into view; a Light palette
+   chosen once at load from Studio's theme (a theme switch needs a plugin reload; harness:
+   `ReplicatedStorage` attribute `VMI_Theme = "Light"`). No `UserInputService`: input in a dock widget
+   does not reach it. Stage 6 hand-checks in the real widget: hint over a focused field, menu close
+   (pane click, focus release), Light and Dark at Studio start, menu hover in Light.
 5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
    Carry-overs: `renameNext` can stay set when theme search hides the new row; hand-test Escape on
    the Folders right-click menu (Play mode eats Escape); `say` clears a toast by equal text, so two
@@ -77,6 +77,9 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
    removing a hidden container (a Part holding folders) may leave stale rows; moves between folders;
    the tree now lives while other pages show, so watch its cost in a big place; `Rules.CleanIcon`
    matches digits unanchored.
+   From stage 4: the tree icon can differ from the pane's icon name (Swords: plain folder vs
+   folder-tools) - find out if it is a bug; Light toast is white on near-white; every Studio test
+   gets one Light pass on the changed screens.
 6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
 
 ## Assets

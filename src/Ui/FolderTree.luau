@@ -40,6 +40,7 @@ local SEARCH_HEIGHT = Style.Height.Inline + Style.Space.M * 2
 local MENU_CAP = 2000
 local MENU_ROW = 28
 local MENU_WIDTH = 180
+local MENU_REACH = 2000
 local MENU_Z = 10
 local GLYPHS = { Custom = "Edit", Off = "Block" }
 local GLYPH_HINTS = {
@@ -164,6 +165,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 	local anchor: Instance? = nil
 	local pending: { Instance } = {}
 	local rootFrame: GuiObject? = nil
+	local focusReleased: RBXScriptConnection? = nil
 	local menu = vide.source(nil :: { Instance: Instance, At: Vector2 }?)
 
 	--[[ @return boolean -- whether the search shows hits instead of the tree ]]
@@ -575,6 +577,10 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 
 	vide.cleanup(function()
 		live = false
+
+		if focusReleased then
+			focusReleased:Disconnect()
+		end
 	end)
 
 	-- a scan that finishes may show the followed selection's next level
@@ -665,7 +671,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 				return UDim2.fromOffset(0, (slots()[instance] or 0) * ROW_HEIGHT)
 			end,
 			BackgroundColor3 = function()
-				return if isSelected() then Style.Selected else Style.Card
+				return if isSelected() then Style.Selected else Style.Header
 			end,
 			BackgroundTransparency = function()
 				return if isSelected() or hovered() then 0 else 1
@@ -863,7 +869,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 				buttons,
 				create("TextButton")({
 					Size = UDim2.new(1, 0, 0, MENU_ROW),
-					BackgroundColor3 = Style.Header,
+					BackgroundColor3 = Style.InputStroke,
 					BackgroundTransparency = function()
 						return if hovered() then 0 else 1
 					end,
@@ -886,6 +892,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 						menu(nil)
 						run()
 					end,
+					Kit.Corner(Style.Radius.S),
 					Kit.Padding(Style.Space.M, 0),
 				})
 			)
@@ -896,7 +903,8 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		local y = math.clamp(at.Y, 0, math.max(area.Y - height, 0))
 
 		return create("TextButton")({
-			Size = UDim2.fromScale(1, 1),
+			-- reaches past the tree over the property pane, so a click there closes the menu too
+			Size = UDim2.new(1, 0, 1, MENU_REACH),
 			BackgroundTransparency = 1,
 			Text = "",
 			ZIndex = MENU_Z,
@@ -920,6 +928,8 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 				create("UIPadding")({
 					PaddingTop = UDim.new(0, Style.Space.S),
 					PaddingBottom = UDim.new(0, Style.Space.S),
+					PaddingLeft = UDim.new(0, Style.Space.S),
+					PaddingRight = UDim.new(0, Style.Space.S),
 				}),
 				table.unpack(buttons),
 			}),
@@ -931,13 +941,23 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		BackgroundTransparency = 1,
 		vide.action(function(instance: Instance)
 			rootFrame = instance :: GuiObject
+
+			-- after it is parented; a menu closes when the dock widget loses focus (no widget in the harness)
+			task.defer(function()
+				local gui = instance:FindFirstAncestorWhichIsA("PluginGui")
+
+				if live and gui then
+					focusReleased = gui.WindowFocusReleased:Connect(function()
+						menu(nil)
+					end)
+				end
+			end)
 		end),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, SEARCH_HEIGHT),
 			BackgroundTransparency = 1,
 			Kit.Padding(Style.Space.M, Style.Space.M),
-			Hint.On("Find folders and models by name (2 letters or more)"),
-			Kit.SearchBox(query, "Search folders and models"),
+			Kit.SearchBox(query, "Search folders and models (2+ letters)"),
 		}),
 		create("TextLabel")({
 			Size = UDim2.new(1, -Style.Space.M * 2, 0, STATUS_HEIGHT),
