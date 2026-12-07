@@ -59,7 +59,8 @@ local function themeIcons(): { { Icon: string, Text: string } }
 
 	for _, theme in Themes.Builtin do
 		for _, rule in theme.Rules do
-			if rule.Icon and not seen[rule.Icon] then
+			-- Studio's own icons (rbxasset://) live in their own tabs
+			if rule.Icon and string.sub(rule.Icon, 1, 11) ~= "rbxasset://" and not seen[rule.Icon] then
 				seen[rule.Icon] = true
 				table.insert(out, { Icon = rule.Icon, Text = rule.Text })
 			end
