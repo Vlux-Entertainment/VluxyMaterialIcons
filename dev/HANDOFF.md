@@ -51,7 +51,7 @@ require the clone.
 ## Release plan (started 2026-12-06)
 
 Goal: a clean, easy, modern plugin that other developers can use. The look is about 90% done, so
-polish it rather than redesign it; reviewers may simplify any part of the UI. Each stage is one PR.
+polish it rather than redesign it; reviewers may simplify any part of the UI, or make a part richer when there is a clear reason. Each stage is one PR.
 Every round: 3 Opus reviewers (designer, first-time Roblox dev, critic) use the panel in a play-test
 and suggest changes -> an Opus lead chooses -> Sonnet builds -> verify -> Opus Studio check -> a Fable
 gate passes the stage or lists the changes for the next round (at most 3 rounds, then ask the user).
