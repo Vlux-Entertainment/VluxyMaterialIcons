@@ -76,10 +76,10 @@ local function ThemeList(
 	--[[
 		@param name () -> string
 		@param index number
-		@param query () -> string
+		@param query vide.Source<string>
 		@return TextButton -- one theme: click picks it; Apply, share, copy and delete sit on the right
 	]]
-	local function themeRow(name: () -> string, index: number, query: () -> string): any
+	local function themeRow(name: () -> string, index: number, query: vide.Source<string>): any
 		local hovered = vide.source(false)
 
 		local function on(): boolean
@@ -255,8 +255,15 @@ local function ThemeList(
 					box.Focused:Connect(function()
 						editing(true)
 					end)
-					box.FocusLost:Connect(function()
+					box.FocusLost:Connect(function(_, input)
 						editing(false)
+
+						if input and input.KeyCode == Enum.KeyCode.Escape then
+							box.Text = vide.untrack(name)
+
+							return
+						end
+
 						actions.Rename(vide.untrack(name), box.Text)
 						box.Text = vide.untrack(name)
 					end)
@@ -384,6 +391,7 @@ local function ThemeList(
 			rowButton("Copy", BUTTON_INSET, copyable, function()
 				actions.Pick(name())
 				actions.MakeCustom(true)
+				query("")
 				renameNext(vide.untrack(store.Active))
 			end, "Duplicate to edit"),
 			create("TextButton")({
@@ -459,6 +467,7 @@ local function ThemeList(
 		}),
 		Kit.TextAction("+ New theme", function()
 			actions.MakeCustom(false)
+			query("")
 			renameNext(vide.untrack(store.Active))
 		end, nil, "An empty theme. To start from one you like, copy it instead"),
 	}

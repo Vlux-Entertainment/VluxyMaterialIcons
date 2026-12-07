@@ -190,15 +190,21 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 			flush()
 		end
 
-		if not wasShared then
-			name = claimName(name)
-		end
+		local wrote = false
 
-		if not writeShared(name, not wasShared) then
+		place.Batch("VluxyMaterialIcons: share theme", function()
+			if not wasShared then
+				name = claimName(name)
+			end
+
+			wrote = writeShared(name, not wasShared)
+		end)
+
+		if not wrote then
 			say(
 				if wasShared
-					then "Place config is unreadable; still shared"
-					else "Place config is unreadable; not shared"
+					then "Could not write the place config (see Output); still shared"
+					else "Could not write the place config (see Output); not shared"
 			)
 		else
 			say(if wasShared then "No longer shared" else "Shared with this place")
@@ -229,14 +235,23 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 			end
 		end
 
-		if shared()[name] and not writeShared(name, false) then
-			say("Place config is unreadable; the shared copy stays")
-		end
+		local wrote = true
 
-		if store.Applied() == name then
+		if wasApplied then
 			-- the theme is gone, so nothing names it as applied any more
 			store.Applied("")
-			place.SetApplied("", 0)
+		end
+
+		if wasShared or wasApplied then
+			wrote = place.Batch("VluxyMaterialIcons: delete theme", function()
+				if wasShared and not writeShared(name, false) then
+					wrote = false
+				end
+
+				if wasApplied and not place.SetApplied("", 0) then
+					wrote = false
+				end
+			end) and wrote
 		end
 
 		store.Removed[name] = true
@@ -257,7 +272,9 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		end
 
 		-- Undo brings back plugin settings only; the shared copy and the applied record stay gone
-		say(if wasApplied then `Deleted "{name}"; its icons stay` else `Deleted "{name}"`, false, function()
+		local note = if wrote then "" else "; the place copy stays (see Output)"
+
+		say(if wasApplied then `Deleted "{name}"; its icons stay{note}` else `Deleted "{name}"{note}`, false, function()
 			if Library.Find(Store.Snapshot(store), name) then
 				say(`Not restored: "{name}" is taken`)
 				return
@@ -355,10 +372,35 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 		store.Removed[old] = true
 		store.Custom(Library.Rename(store.Custom(), old, new))
-		follow(old, new)
 
-		if wasShared and not place.RenameShared(old, new, store.Me) then
-			say("Place config is unreadable; the shared copy keeps its old name")
+		local wasApplied = store.Applied() == old
+
+		if store.Active() == old then
+			store.Active(new)
+		end
+
+		if wasApplied then
+			store.Applied(new)
+		end
+
+		Store.Save(store)
+
+		if wasApplied or wasShared then
+			local wrote = true
+
+			wrote = place.Batch("VluxyMaterialIcons: rename theme", function()
+				if wasApplied and not place.SetApplied(new, store.Me) then
+					wrote = false
+				end
+
+				if wasShared and not place.RenameShared(old, new, store.Me) then
+					wrote = false
+				end
+			end) and wrote
+
+			if not wrote then
+				say("Could not write the place config (see Output); the place copy keeps its old name")
+			end
 		end
 	end
 
@@ -416,7 +458,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 		local applied = store.Applied()
 
-		tint.Refresh(targets, if applied ~= "" then applied else "Default", function()
+		local written = tint.Refresh(targets, if applied ~= "" then applied else "Default", function()
 			for _, instance in targets do
 				local current = instance:GetAttribute(Override.Attribute)
 				-- opting out keeps a custom look in the value, and opting back in brings it back
@@ -443,6 +485,12 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 				instance:SetAttribute(Override.Attribute, value)
 			end
 		end)
+
+		if not written then
+			say("Nothing changed (see Output)")
+
+			return
+		end
 
 		local count = #targets
 

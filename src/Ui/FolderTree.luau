@@ -113,6 +113,10 @@ end
 ]]
 local function shownChildren(instance: Instance, into: { Instance })
 	for _, child in instance:GetChildren() do
+		if #into > MENU_CAP then
+			return
+		end
+
 		if isShown(child) then
 			table.insert(into, child)
 		else
@@ -175,11 +179,19 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 
 	--[[ @return { Row } -- the rows shown, top to bottom: the search's hits or the open tree ]]
 	local rows = vide.derive(function(): { Row }
-		if searching() then
-			return hits()
-		end
-
 		tree.Version()
+
+		if searching() then
+			local alive: { Row } = {}
+
+			for _, row in hits() do
+				if row.Node.Key:IsDescendantOf(game) then
+					table.insert(alive, row)
+				end
+			end
+
+			return alive
+		end
 
 		return Tree.Flatten(tree.Roots, tree.Expanded)
 	end)
@@ -332,11 +344,27 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 			return
 		end
 
-		for index = #pending, 1, -1 do
-			if reveal(pending[index]) then
-				table.remove(pending, index)
+		vide.batch(function()
+			for index = #pending, 1, -1 do
+				if reveal(pending[index]) then
+					table.remove(pending, index)
+				end
 			end
+		end)
+	end
+
+	--[[
+		@param list { Instance }
+		@return { Instance } -- the list cut to MENU_CAP, with a message when it was longer
+	]]
+	local function capped(list: { Instance }): { Instance }
+		if #list <= MENU_CAP then
+			return list
 		end
+
+		say(`Only the first {MENU_CAP} taken`)
+
+		return table.move(list, 1, MENU_CAP, 1, {})
 	end
 
 	--[[
@@ -345,7 +373,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 	]]
 	local function click(instance: Instance, input: InputObject)
 		if input:IsModifierKeyDown(Enum.ModifierKey.Shift) then
-			setPicked(Tree.RangeBetween(vide.untrack(rows), anchor or instance, instance))
+			setPicked(capped(Tree.RangeBetween(vide.untrack(rows), anchor or instance, instance)))
 
 			return
 		end
@@ -388,20 +416,6 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		setPicked(list)
 		pending = table.clone(list)
 		revealPass()
-	end
-
-	--[[
-		@param list { Instance }
-		@return { Instance } -- the list cut to MENU_CAP, with a message when it was longer
-	]]
-	local function capped(list: { Instance }): { Instance }
-		if #list <= MENU_CAP then
-			return list
-		end
-
-		say(`Only the first {MENU_CAP} taken`)
-
-		return table.move(list, 1, MENU_CAP, 1, {})
 	end
 
 	--[[ Opens every node below `start`, a level at a time as the scans finish, up to MENU_CAP rows. ]]
@@ -481,9 +495,13 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 		local node = tree.Get(instance)
 		local opens = not vide.untrack(searching) and node ~= nil and (node.Children == nil or #node.Children > 0)
 		local parent = parentRow(instance)
-		local children = {}
+		local children: { Instance } = {}
+		local hasChildren = if node and node.Children then #node.Children > 0 else nil
 
-		shownChildren(instance, children)
+		if hasChildren == nil then
+			shownChildren(instance, children)
+			hasChildren = #children > 0
+		end
 
 		if opens then
 			table.insert(items, {
@@ -506,10 +524,14 @@ local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> (), picked
 
 		local selects: { MenuItem } = {}
 
-		if #children > 0 then
+		if hasChildren then
 			table.insert(selects, {
 				Text = "Select children",
 				Run = function()
+					if #children == 0 then
+						shownChildren(instance, children)
+					end
+
 					selectRows(capped(children))
 				end,
 			})

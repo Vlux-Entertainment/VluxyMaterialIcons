@@ -22,7 +22,8 @@ Style.Use(if ok then themeName else "Dark")
 
 local Panel = require("./Ui/Panel")
 
-if not RunService:IsStudio() then
+--[[ Play and run data models get no toolbar, widget or services, so nothing writes into the running game or the plugin settings from there. ]]
+if not RunService:IsStudio() or RunService:IsRunning() then
 	return
 end
 

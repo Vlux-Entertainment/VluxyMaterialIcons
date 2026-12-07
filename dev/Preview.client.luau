@@ -51,6 +51,7 @@ local tint = {
 		if done then
 			done()
 		end
+		return true
 	end,
 	Destroy = function() end,
 }
@@ -65,6 +66,10 @@ local place = {
 	Unshare = ok("Unshare"),
 	RenameShared = ok("RenameShared"),
 	SetApplied = ok("SetApplied"),
+	Batch = function(_, run)
+		run()
+		return true
+	end,
 	Destroy = function() end,
 }
 place.Raw = place

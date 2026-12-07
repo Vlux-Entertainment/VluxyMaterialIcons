@@ -48,6 +48,8 @@ export type Writes = {
 	.Unshare (string, number) -> boolean -- Writes.Unshare as one undo step
 	.RenameShared (string, string, number) -> boolean -- Writes.RenameShared as one undo step
 	.SetApplied (string, number) -> boolean -- Writes.SetApplied as one undo step
+	.Batch (string, () -> ()) -> boolean -- runs several writes as one undo step; the writes inside use the
+		recorded functions as usual
 	.Raw Writes -- the same writes unrecorded, for use inside another recording (Apply's)
 	.Destroy () -> ()
 ]=]
@@ -56,6 +58,7 @@ export type PlaceConfig = {
 	Unshare: (string, number) -> boolean,
 	RenameShared: (string, string, number) -> boolean,
 	SetApplied: (string, number) -> boolean,
+	Batch: (string, () -> ()) -> boolean,
 	Raw: Writes,
 	Destroy: () -> (),
 }
@@ -66,19 +69,35 @@ local PlaceConfig = {}
 	@return Configuration? -- the place's config, if it has one
 ]]
 local function find(): Configuration?
-	local config = ServerStorage:FindFirstChild(CONFIG_NAME)
+	for _, child in ServerStorage:GetChildren() do
+		if child.Name == CONFIG_NAME and child:IsA("Configuration") then
+			return child
+		end
+	end
 
-	return if config and config:IsA("Configuration") then config else nil
+	return nil
 end
+
+local batching = false
 
 --[[
 	@param name string
 	@param run () -> boolean
-	@return boolean -- what `run` returned, or false when it threw
+	@return boolean -- what `run` returned, or false when it threw or no recording could start
 	Runs `run` as one undo step; on an error the step keeps what was written and the error is warned.
+	Inside a Batch it joins the batch's step; with no recording to start it writes nothing.
 ]]
 local function recorded(name: string, run: () -> boolean): boolean
-	local recording = ChangeHistoryService:TryBeginRecording(name)
+	local recording = if batching then nil else ChangeHistoryService:TryBeginRecording(name)
+
+	if not batching and not recording then
+		warn(
+			"[VluxyMaterialIcons] Studio cannot start an undo step now (a play-test or another plugin); nothing was written"
+		)
+
+		return false
+	end
+
 	local ok, result = pcall(run)
 
 	if recording then
@@ -123,6 +142,7 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 	local first = true
 
 	local refused = false
+	local destroyed = false
 
 	--[[ @return { [string]: any }? -- the config's decoded JSON, {} when there is none, nil when it is unreadable ]]
 	local function load(): { [string]: any }?
@@ -229,6 +249,10 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 
 	--[[ Follows the config's attribute, swapping to a new config when one appears. ]]
 	local function watch()
+		if destroyed then
+			return
+		end
+
 		if watched then
 			watched:Disconnect()
 			watched = nil
@@ -275,8 +299,25 @@ function PlaceConfig.new(store: Store.Store): PlaceConfig
 				return raw.SetApplied(name, owner)
 			end)
 		end,
+		Batch = function(name, run)
+			return recorded(name, function()
+				batching = true
+
+				local ok, err = pcall(run :: any)
+
+				batching = false
+
+				if not ok then
+					error(err, 0)
+				end
+
+				return true
+			end)
+		end,
 		Raw = raw,
 		Destroy = function()
+			destroyed = true
+
 			if watched then
 				watched:Disconnect()
 			end
