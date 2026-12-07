@@ -442,7 +442,9 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 							return UDim2.new(1, 0, 1, -paneHeight())
 						end,
 						BackgroundTransparency = 1,
-						FolderTree(tree),
+						FolderTree(tree, function(text: string)
+							say(text, false)
+						end),
 					}),
 					OverridePane(store, actions, paneHeight),
 				}))

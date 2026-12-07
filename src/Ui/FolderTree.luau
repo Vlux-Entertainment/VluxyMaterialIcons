@@ -4,7 +4,7 @@
 --[=[
 	The Folders page's tree: the place's folders and models under the roots Apply sweeps, with a
 	search over all of them. Only the rows on screen are built. Studio's Selection is the only
-	selection: clicks set it, and changes made in the Explorer show and scroll here.
+	selection: clicks and the right-click menu set it, and changes made in the Explorer show here.
 
 	@class FolderTree
 ]=]
@@ -25,6 +25,7 @@ local create = vide.create :: any
 local Selection = game:GetService("Selection")
 
 type Row = Tree.Row<Instance>
+type MenuItem = { Text: string?, Run: (() -> ())? }
 
 local ROW_HEIGHT = Kit.RowHeight
 local ROW_PADDING = Style.RowPadding
@@ -38,6 +39,10 @@ local TREE_CHANGE_WINDOW = 0.2
 local BLACK = Color3.new(0, 0, 0)
 local DIM_HEX = Style.TextFaint:ToHex()
 local SEARCH_HEIGHT = Style.Height.Inline + Style.Space.M * 2
+local MENU_CAP = 2000
+local MENU_ROW = 28
+local MENU_WIDTH = 180
+local MENU_Z = 10
 local GLYPHS = { Custom = "Edit", Off = "Block" }
 local GLYPH_HINTS = {
 	Custom = "Custom: its own icon or colour",
@@ -103,12 +108,45 @@ local function pathOf(instance: Instance): string
 	return Tree.PathLabel(names)
 end
 
+--[[
+	@param instance Instance
+	@param into { Instance } -- filled with the shown instances under it, stopping at each one
+]]
+local function shownChildren(instance: Instance, into: { Instance })
+	for _, child in instance:GetChildren() do
+		if isShown(child) then
+			table.insert(into, child)
+		else
+			shownChildren(child, into)
+		end
+	end
+end
+
+--[[
+	@param instance Instance
+	@return Instance? -- the row above it in the tree: the nearest shown ancestor or its service
+]]
+local function parentRow(instance: Instance): Instance?
+	local at = instance.Parent
+
+	while at and at ~= game do
+		if isShown(at) or at.Parent == game then
+			return at
+		end
+
+		at = at.Parent
+	end
+
+	return nil
+end
+
 --[=[
 	@within FolderTree
 	@param tree PlaceTree.PlaceTree -- owned by the caller, which destroys it
+	@param say (text: string) -> () -- shows a short message, such as a capped menu action
 	@return Frame -- a search box and the windowed tree; its connections end with the current vide scope
 ]=]
-local function FolderTree(tree: PlaceTree.PlaceTree): any
+local function FolderTree(tree: PlaceTree.PlaceTree, say: (string) -> ()): any
 	local query = vide.source("")
 	local hits = vide.source({} :: { Row })
 	local scanning = vide.source(false)
@@ -122,6 +160,8 @@ local function FolderTree(tree: PlaceTree.PlaceTree): any
 	local treeChangeAt = -math.huge
 	local pending: { Instance } = {}
 	local scrollTo: Instance? = nil
+	local rootFrame: GuiObject? = nil
+	local menu = vide.source(nil :: { Instance: Instance, At: Vector2 }?)
 
 	--[[ @return boolean -- whether the search shows hits instead of the tree ]]
 	local function searching(): boolean
@@ -376,6 +416,197 @@ local function FolderTree(tree: PlaceTree.PlaceTree): any
 		end
 	end
 
+	--[[ @param list { Instance } -- sets Studio's selection from the tree, without scrolling to it ]]
+	local function selectRows(list: { Instance })
+		treeChangeAt = os.clock()
+		Selection:Set(list)
+	end
+
+	--[[
+		@param list { Instance }
+		@return { Instance } -- the list cut to MENU_CAP, with a message when it was longer
+	]]
+	local function capped(list: { Instance }): { Instance }
+		if #list <= MENU_CAP then
+			return list
+		end
+
+		say(`Only the first {MENU_CAP} taken`)
+
+		return table.move(list, 1, MENU_CAP, 1, {})
+	end
+
+	--[[ Opens every node below `start`, a level at a time as the scans finish, up to MENU_CAP rows. ]]
+	local function expandBelow(start: Instance)
+		task.spawn(function()
+			local level = { start }
+			local count = 0
+
+			while #level > 0 and live do
+				vide.batch(function()
+					for _, key in level do
+						tree.Expand(key)
+					end
+				end)
+
+				local nextLevel, empty = {}, {}
+				local full = false
+
+				for _, key in level do
+					local node = tree.Get(key)
+
+					-- the scan runs on its own budget; a node closed or removed meanwhile is skipped
+					while live and node and node.Children == nil and tree.Expanded[key] and tree.Get(key) == node do
+						task.wait()
+					end
+
+					local children = if node and tree.Expanded[key] then node.Children else nil
+
+					if children and #children == 0 then
+						table.insert(empty, key)
+					end
+
+					for _, child in (children or {}) :: { PlaceTree.Node } do
+						if count >= MENU_CAP then
+							full = true
+
+							break
+						end
+
+						count += 1
+						table.insert(nextLevel, child.Key)
+					end
+				end
+
+				vide.batch(function()
+					for _, key in empty do
+						tree.Collapse(key)
+					end
+				end)
+
+				if full then
+					say(`Opened the first {MENU_CAP} rows`)
+
+					return
+				end
+
+				level = nextLevel
+			end
+		end)
+	end
+
+	--[[ Closes every open node in the tree. ]]
+	local function collapseAll()
+		vide.batch(function()
+			for key in table.clone(tree.Expanded) do
+				tree.Collapse(key)
+			end
+		end)
+	end
+
+	--[[
+		@param instance Instance
+		@return { MenuItem } -- the menu's items for the row; an empty one is the divider
+	]]
+	local function menuItems(instance: Instance): { MenuItem }
+		local items: { MenuItem } = {}
+		local node = tree.Get(instance)
+		local opens = not vide.untrack(searching) and node ~= nil and (node.Children == nil or #node.Children > 0)
+		local parent = parentRow(instance)
+		local children = {}
+
+		shownChildren(instance, children)
+
+		if opens then
+			table.insert(items, {
+				Text = if tree.Expanded[instance] then "Collapse" else "Expand",
+				Run = function()
+					toggle(instance)
+				end,
+			})
+			table.insert(items, {
+				Text = "Expand all below",
+				Run = function()
+					expandBelow(instance)
+				end,
+			})
+		end
+
+		if not vide.untrack(searching) then
+			table.insert(items, { Text = "Collapse all", Run = collapseAll })
+		end
+
+		local selects: { MenuItem } = {}
+
+		if #children > 0 then
+			table.insert(selects, {
+				Text = "Select children",
+				Run = function()
+					selectRows(capped(children))
+				end,
+			})
+			table.insert(selects, {
+				Text = "Select all descendants",
+				Run = function()
+					local found = {}
+
+					for _, descendant in instance:GetDescendants() do
+						if isShown(descendant) then
+							table.insert(found, descendant)
+
+							if #found > MENU_CAP then
+								break
+							end
+						end
+					end
+
+					selectRows(capped(found))
+				end,
+			})
+		end
+
+		if parent and isShown(instance) then
+			table.insert(selects, {
+				Text = "Select parent",
+				Run = function()
+					selectRows({ parent })
+				end,
+			})
+			table.insert(selects, {
+				Text = "Select siblings",
+				Run = function()
+					local siblings = {}
+
+					shownChildren(parent, siblings)
+					selectRows(capped(siblings))
+				end,
+			})
+		end
+
+		if #items > 0 and #selects > 0 then
+			table.insert(items, {})
+		end
+
+		table.move(selects, 1, #selects, #items + 1, items)
+
+		return items
+	end
+
+	--[[
+		@param instance Instance
+		@param at Vector3 -- the pointer, in the widget
+		Selects the row if it is not selected, then opens its menu there.
+	]]
+	local function openMenu(instance: Instance, at: Vector3)
+		if not vide.untrack(selected)[instance] then
+			selectRows({ instance })
+			anchor = instance
+		end
+
+		menu(nil)
+		menu({ Instance = instance, At = Vector2.new(at.X, at.Y) })
+	end
+
 	local changed = Selection.SelectionChanged:Connect(follow)
 
 	vide.cleanup(function()
@@ -489,6 +720,11 @@ local function FolderTree(tree: PlaceTree.PlaceTree): any
 			end,
 			Activated = function(input: InputObject)
 				click(instance, input)
+			end,
+			InputBegan = function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton2 then
+					openMenu(instance, input.Position)
+				end
 			end,
 			create("Frame")({
 				Size = UDim2.new(0, 2, 1, 0),
@@ -615,9 +851,126 @@ local function FolderTree(tree: PlaceTree.PlaceTree): any
 		return SEARCH_HEIGHT + if searching() then STATUS_HEIGHT else 0
 	end
 
+	--[[ @param input InputObject -- Esc closes the menu ]]
+	local function menuKey(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.Escape then
+			menu(nil)
+		end
+	end
+
+	--[[
+		@param open () -> { Instance: Instance, At: Vector2 }
+		@return Frame -- a click catcher over the tree and the menu at the pointer, kept inside the tree
+	]]
+	local function menuView(open: () -> { Instance: Instance, At: Vector2 }): any
+		local state = vide.untrack(open)
+		local items = menuItems(state.Instance)
+		local buttons: { any } = { Kit.List(0) }
+		local height = Style.Space.S * 2
+		local origin = if rootFrame then rootFrame.AbsolutePosition else Vector2.zero
+		local area = if rootFrame then rootFrame.AbsoluteSize else Vector2.zero
+
+		for order, item in items do
+			local run = item.Run
+
+			if not run then
+				height += 1 + Style.Space.S * 2
+				table.insert(
+					buttons,
+					create("Frame")({
+						Size = UDim2.new(1, 0, 0, 1 + Style.Space.S * 2),
+						BackgroundTransparency = 1,
+						LayoutOrder = order,
+						ZIndex = MENU_Z,
+						create("Frame")({
+							Size = UDim2.new(1, 0, 0, 1),
+							Position = UDim2.fromOffset(0, Style.Space.S),
+							BackgroundColor3 = Style.TooltipStroke,
+							BorderSizePixel = 0,
+							ZIndex = MENU_Z,
+						}),
+					})
+				)
+
+				continue
+			end
+
+			local hovered = vide.source(false)
+
+			height += MENU_ROW
+			table.insert(
+				buttons,
+				create("TextButton")({
+					Size = UDim2.new(1, 0, 0, MENU_ROW),
+					BackgroundColor3 = Style.Header,
+					BackgroundTransparency = function()
+						return if hovered() then 0 else 1
+					end,
+					AutoButtonColor = false,
+					Text = item.Text,
+					TextColor3 = Style.Text,
+					TextSize = Style.Size.Body,
+					Font = Enum.Font.BuilderSansMedium,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					LayoutOrder = order,
+					ZIndex = MENU_Z,
+					MouseEnter = function()
+						hovered(true)
+					end,
+					MouseLeave = function()
+						hovered(false)
+					end,
+					InputBegan = menuKey,
+					Activated = function()
+						menu(nil)
+						run()
+					end,
+					Kit.Padding(Style.Space.M, 0),
+				})
+			)
+		end
+
+		local at = state.At - origin
+		local x = math.clamp(at.X, 0, math.max(area.X - MENU_WIDTH, 0))
+		local y = math.clamp(at.Y, 0, math.max(area.Y - height, 0))
+
+		return create("TextButton")({
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Text = "",
+			ZIndex = MENU_Z,
+			Activated = function()
+				menu(nil)
+			end,
+			InputBegan = function(input: InputObject)
+				menuKey(input)
+
+				if input.UserInputType == Enum.UserInputType.MouseButton2 then
+					menu(nil)
+				end
+			end,
+			create("Frame")({
+				Size = UDim2.fromOffset(MENU_WIDTH, height),
+				Position = UDim2.fromOffset(x, y),
+				BackgroundColor3 = Style.Tooltip,
+				ZIndex = MENU_Z,
+				Kit.Corner(Style.Radius.M),
+				Kit.Stroke(Style.TooltipStroke),
+				create("UIPadding")({
+					PaddingTop = UDim.new(0, Style.Space.S),
+					PaddingBottom = UDim.new(0, Style.Space.S),
+				}),
+				table.unpack(buttons),
+			}),
+		})
+	end
+
 	return create("Frame")({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
+		vide.action(function(instance: Instance)
+			rootFrame = instance :: GuiObject
+		end),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, SEARCH_HEIGHT),
 			BackgroundTransparency = 1,
@@ -670,6 +1023,7 @@ local function FolderTree(tree: PlaceTree.PlaceTree): any
 			end),
 			vide.values(onScreen, row),
 		}),
+		vide.show(menu, menuView),
 	})
 end
 

@@ -32,7 +32,8 @@ local vide = require("../Packages/vide")
 	.SetRules ({ Rules.Rule }) -> () -- replaces the picked custom theme's rules
 	.Apply () -> ()
 	.SetOverride (instances: { Instance }, kind: string, icon: string?, hex: string?) -> () -- kind is
-		"Auto", "Off" or "Custom"; for Custom a nil part keeps each one's own, "" clears it
+		"Auto", "Off" or "Custom"; for Custom a nil part keeps each one's own, "" sets none and
+		Override.THEME takes the theme's
 	.Flush () -> () -- writes rule edits still waiting for the place
 	.Destroy () -> () -- flushes; call when the plugin unloads
 	.Say (text: string, renamed: boolean) -> () -- set by a panel to show a short message; `renamed`
@@ -60,25 +61,6 @@ export type ThemeActions = {
 local WRITE_DELAY = 1.5
 
 local ThemeActions = {}
-
---[[
-	@param instance Instance
-	@return string? -- its icon now, cleaned, when it is an asset
-	@return string? -- its tint now as RRGGBB, for a tinted folder
-]]
-local function currentLook(instance: Instance): (string?, string?)
-	local read, icon = pcall(function()
-		return (instance :: any).ExplorerIconContent :: Content
-	end)
-	local tinted, tint = pcall(function()
-		return (instance :: any).IconTint :: Color3
-	end)
-	local uri = if read then icon.Uri or "" else ""
-	local hex = if instance:IsA("Folder") and tinted then string.upper(tint:ToHex()) else "000000"
-
-	-- black is a folder's untinted default
-	return if string.match(uri, "^rbxasset") then Rules.CleanIcon(uri) else nil, if hex ~= "000000" then hex else nil
-end
 
 --[=[
 	@param store Store.Store
@@ -368,7 +350,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 
 	--[[
 		Writes or clears the override of every folder and model given and restyles them with the theme
-		the place uses, as one undo step. Custom starts from each one's current look, so nothing jumps.
+		the place uses, as one undo step. Custom keeps each one's other part; from Auto or Off it is the theme's.
 	]]
 	local function setOverride(instances: { Instance }, kind: string, icon: string?, hex: string?)
 		local targets: { Instance } = {}
@@ -394,7 +376,7 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 					local oldIcon, oldHex = old.Icon, old.Hex
 
 					if old.Kind ~= "Custom" then
-						oldIcon, oldHex = currentLook(instance)
+						oldIcon, oldHex = Override.THEME, Override.THEME
 					end
 
 					value = Override.Format(
@@ -413,7 +395,11 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		say(
 			if kind == "Off"
 				then `Opted out {count}`
-				elseif kind == "Custom" then `Custom look on {count}`
+				elseif
+					kind == "Custom"
+					and icon ~= Override.THEME
+					and hex ~= Override.THEME
+				then `Custom look on {count}`
 				else `Back to theme on {count}`
 		)
 	end
