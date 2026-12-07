@@ -2,9 +2,7 @@
 
 ## State
 
-Branch `feat/ui-tabs` (2026-12-06): UX (6 rounds), UI cleanup (3 rounds) and backend cleanup
-(2 rounds) are done, each round reviewed by three Opus agents, built, and tested in Studio; a
-Fable agent approved every phase change. `npm run verify` is green. Ready for the PR to `main`.
+Release plan stages 0-6 are merged; the owner checklist under stage 6 remains. `npm run verify` is green.
 
 How it works now:
 
@@ -85,10 +83,25 @@ gate passes the stage or lists the changes for the next round (at most 3 rounds,
    Release blocker (owner hand check, real plugin in Edit mode; Studio MCP cannot click a dock
    widget): rename an applied, shared custom theme, press Ctrl+Z once, and check the name and the
    applied theme go back together in one step. Also hand-check every "Stage 6 hand-check" above.
+   Owner checklist before publishing (real plugin in Edit mode: `npm run plugin:build`, restart Studio):
+   1. The toolbar icon is approved and shows on both buttons; recheck folder icons still "Reviewing".
+   2. Release blocker: rename an applied, shared custom theme, Ctrl+Z once: name and applied theme
+      go back together.
+   3. Themes: armed-delete hint with a real mouse; shared hint and Reapply toast in a real place.
+   4. Delete a shared theme, Ctrl+Z: the toast says to share it again.
+   5. Folders: set an Icon, a Colour, untick Styled; Ctrl+Z undoes each; the "Custom" tag hint shows.
+   6. Folders: Escape, a pane click and a focus release close the right-click menu.
+   7. A hint over a focused field does not show.
+   8. Start Studio in Dark, then Light: the panel matches; in Light check menu hover and toast text;
+      one Light pass of checks 2-7.
+   9. `npm run plugin:file`, tag `v0.1.0`, GitHub release with the .rbxmx and short notes; open the
+      README link logged out, install, Apply.
+   10. Publish to the Creator Store and put the link in the README.
 
 ## Assets
 
-- `assets/icon.png`: plugin icon (not uploaded yet, so toolbar buttons have no icon).
+- `assets/icon.png`: plugin icon, uploaded to the Vlux group as `rbxassetid://71315213123814`
+  (both toolbar buttons; moderation was "Reviewing" on 2026-12-06).
 - `assets/folders/`: the Material Icon Theme folder PNGs (MIT, licence beside them), uploaded as
   Image assets to the Vlux group; ids live in `src/Pure/Themes.luau`.
 

@@ -30,3 +30,7 @@ roblox.toml
 # Built plugin
 *.rbxm
 *.rbxmx
+
+# Agent notes and local tool state
+dev/notes/
+.codex/
