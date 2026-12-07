@@ -142,6 +142,19 @@ local function ThemeList(
 			return UDim2.new(1, -(TEXT_X + reserve), 0, height)
 		end
 
+		local nameBox: TextBox? = nil
+		local nameWidth = vide.source(0)
+		local boxWidth = vide.source(0)
+		local editing = vide.source(false)
+		local penHovered = vide.source(false)
+
+		--[[ Puts the cursor in the name box with the whole name selected. ]]
+		local function focusName(box: TextBox)
+			box:CaptureFocus()
+			box.SelectionStart = 1
+			box.CursorPosition = #box.Text + 1
+		end
+
 		return Kit.Own(create("TextButton")({
 			Size = UDim2.new(1, 0, 0, 40),
 			BackgroundColor3 = function()
@@ -210,22 +223,69 @@ local function ThemeList(
 				vide.action(function(instance: Instance)
 					local box = instance :: TextBox
 
+					nameBox = box
+					nameWidth(box.TextBounds.X)
+					boxWidth(box.AbsoluteSize.X)
+
 					vide.effect(function()
 						if renameNext() == name() then
 							task.defer(function()
 								renameNext("")
-								box:CaptureFocus()
-								box.SelectionStart = 1
-								box.CursorPosition = #box.Text + 1
+								focusName(box)
 							end)
 						end
 					end)
 
+					box:GetPropertyChangedSignal("TextBounds"):Connect(function()
+						nameWidth(box.TextBounds.X)
+					end)
+					box:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+						boxWidth(box.AbsoluteSize.X)
+					end)
+					box.Focused:Connect(function()
+						editing(true)
+					end)
 					box.FocusLost:Connect(function()
+						editing(false)
 						actions.Rename(vide.untrack(name), box.Text)
 						box.Text = vide.untrack(name)
 					end)
 				end),
+			}),
+			create("TextButton")({
+				Size = UDim2.fromOffset(Style.Icon.S, Style.Icon.S),
+				Position = function()
+					local x = math.min(nameWidth() + Style.Space.S, math.max(boxWidth() - Style.Icon.S, 0))
+
+					return UDim2.fromOffset(TEXT_X + x, 2 + (20 - Style.Icon.S) / 2)
+				end,
+				BackgroundTransparency = 1,
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 2,
+				Visible = function()
+					return on() and not readOnly() and not editing()
+				end,
+				Activated = function()
+					local box = nameBox
+
+					if box then
+						focusName(box)
+					end
+				end,
+				MouseEnter = function()
+					penHovered(true)
+				end,
+				MouseLeave = function()
+					penHovered(false)
+				end,
+				Hint.On("Rename"),
+				Icon("Edit", {
+					Size = UDim2.fromScale(1, 1),
+					ImageColor3 = function()
+						return if penHovered() then ACCENT else FAINT
+					end,
+				}),
 			}),
 			create("TextLabel")({
 				Size = function()
@@ -304,7 +364,7 @@ local function ThemeList(
 				end,
 				function()
 					return if shared()[name()]
-						then "Shared with this place (click to stop)"
+						then "Shared: edits reach your team as you make them. Click to stop"
 						else "Share with this place"
 				end,
 				function()
@@ -349,7 +409,7 @@ local function ThemeList(
 						return "Changed: Reapply to update the place"
 					end
 
-					return "Style every folder and model by name. One undo step (Ctrl+Z). Saved in the place, so your team sees it."
+					return "Style every folder and model by name. Ctrl+Z undoes it."
 				end),
 				corner(Style.Radius.M),
 				create("UIStroke")({
@@ -364,15 +424,12 @@ local function ThemeList(
 	local query = vide.source("")
 
 	return {
-		Kit.Label("Pick a theme, then Apply to style your Explorer.", Style.TextDim, function()
-			return store.Applied() == ""
-		end),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Visible = function()
-				return #names() > SEARCH_AFTER
+				return #names() > SEARCH_AFTER or query() ~= ""
 			end,
 			create("UIListLayout")({}),
 			searchBox(query),

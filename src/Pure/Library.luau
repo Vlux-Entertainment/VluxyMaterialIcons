@@ -363,7 +363,13 @@ function Library.CanRename(library: Library, old: string, new: string): boolean
 		end
 	end
 
-	return table.find(Library.Names(library), new) == nil
+	for _, existing in Library.Names(library) do
+		if existing ~= old and string.lower(existing) == string.lower(new) then
+			return false
+		end
+	end
+
+	return true
 end
 
 --[=[

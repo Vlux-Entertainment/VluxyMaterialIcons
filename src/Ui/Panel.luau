@@ -39,6 +39,7 @@ local BUTTON_INSET = Style.ButtonInset
 local HEADER_HEIGHT = Kit.HeaderHeight
 local PAGES = { "Themes", "Folders" }
 local PAGE_TAB_WIDTH = 72
+local UNDO_WIDTH = 56
 local KEY_SPAN = RuleList.KEY_SPAN
 
 local corner = Kit.Corner
@@ -61,7 +62,9 @@ type RuleEditor = RuleEditor.RuleEditor
 ]=]
 local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, widget: DockWidgetPluginGui): () -> ()
 	local openKey = vide.source(0)
+	local ruleQuery = vide.source("")
 	local toast = vide.source("")
+	local undo = vide.source(nil :: (() -> ())?)
 	local page = vide.source(PAGES[1])
 	local lastPage = PAGES[1]
 	local paneHeight = vide.source(0)
@@ -91,17 +94,19 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 
 	local renamedAt = -math.huge
 
-	--[[ Shows a short message at the bottom for at least 3 s; one right after a rename joins it. ]]
-	local function say(text: string, renamed: boolean)
+	--[[ Shows a short message at the bottom for at least 3 s (6 s with an Undo); one right after a rename joins it. ]]
+	local function say(text: string, renamed: boolean, onUndo: (() -> ())?)
 		if os.clock() - renamedAt < 1.5 then
 			text = `{vide.untrack(toast)} · {text}`
 		end
 
 		renamedAt = if renamed then os.clock() else -math.huge
 		toast(text)
-		task.delay(3, function()
+		undo(onUndo)
+		task.delay(if onUndo then 6 else 3, function()
 			if vide.untrack(toast) == text then
 				toast("")
+				undo(nil)
 			end
 		end)
 	end
@@ -115,6 +120,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 			frame.CanvasPosition = Vector2.zero
 		end
 
+		ruleQuery("")
 		openKey(0)
 	end
 
@@ -265,11 +271,17 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 
 	--[[ @return Frame -- the rules header: whose rules, "Copy to edit" when read-only, Add rule and search ]]
 	local function rulesHeader(parts: { any }): any
-		local copyToEdit = Kit.TextAction("Copy to edit", function()
+		local copyToEdit = Kit.TextAction(function()
+			return if customOn() then "Duplicate" else "Copy to edit"
+		end, function()
 			actions.MakeCustom(true)
 		end, function()
-			return not customOn() and not noneOn()
-		end, "Built-in and shared themes are read-only. This makes your own copy.")
+			return not noneOn()
+		end, function()
+			return if customOn()
+				then "Make a copy of this theme"
+				else "Built-in and shared themes are read-only. This makes your own copy."
+		end)
 
 		copyToEdit.AnchorPoint = Vector2.new(1, 0.5)
 		copyToEdit.Position = UDim2.fromScale(1, 0.5)
@@ -324,9 +336,29 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		})
 	end
 
+	--[[ @return TextButton -- the toast's Undo button, shown while a message carries one ]]
+	local function undoButton(): any
+		local button = Kit.TextAction("Undo", function()
+			local run = undo()
+
+			undo(nil)
+			toast("")
+
+			if run then
+				run()
+			end
+		end, function()
+			return undo() ~= nil
+		end, "Bring the theme back", true)
+
+		button.LayoutOrder = 2
+
+		return button
+	end
+
 	--[[ @return Frame -- the whole panel: top bar, themes, rules header, rules and the message toast ]]
 	local function ui(): any
-		local listParts = RuleList.Build({ themeEditor }, openKey, noneOn)
+		local listParts = RuleList.Build({ themeEditor }, openKey, noneOn, ruleQuery)
 		local search = table.remove(listParts, 1)
 
 		return Kit.Own(create("Frame")({
@@ -432,8 +464,9 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					OverridePane(store, actions, paneHeight, picked),
 				}))
 			end),
-			create("TextLabel")({
-				Size = UDim2.new(1, -Style.Space.M * 2, 0, Style.Height.Inline),
+			create("Frame")({
+				Size = UDim2.new(1, -Style.Space.M * 2, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = function()
 					return UDim2.new(0.5, 0, 1, -Style.Space.M - (if page() == "Folders" then paneHeight() else 0))
@@ -442,13 +475,29 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					return toast() ~= ""
 				end,
 				BackgroundColor3 = Style.Tooltip,
-				Text = toast,
-				TextColor3 = TEXT,
-				TextSize = Style.Size.Body,
-				Font = Enum.Font.BuilderSansMedium,
 				ZIndex = 5,
 				corner(Style.Radius.M),
 				create("UIStroke")({ Color = Style.TooltipStroke }),
+				create("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				create("TextLabel")({
+					Size = function()
+						return UDim2.new(1, if undo() then -UNDO_WIDTH else 0, 0, 0)
+					end,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					Text = toast,
+					TextWrapped = true,
+					TextColor3 = TEXT,
+					TextSize = Style.Size.Body,
+					Font = Enum.Font.BuilderSansMedium,
+					ZIndex = 5,
+					LayoutOrder = 1,
+				}),
+				undoButton(),
 			}),
 			Hint.Layer(),
 		}))

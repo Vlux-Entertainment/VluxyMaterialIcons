@@ -202,6 +202,8 @@ return {
 		expect.equal(Library.CanRename(library, "A", "none"), false)
 		expect.equal(Library.CanRename(library, "A", "T"), false)
 		expect.equal(Library.CanRename(library, "A", "Z (place)"), false)
+		expect.equal(Library.CanRename(library, "A", "b"), false)
+		expect.equal(Library.CanRename(library, "A", "a"), true)
 	end,
 
 	["a name a teammate shares gets a free one"] = function(expect)

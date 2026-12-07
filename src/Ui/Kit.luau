@@ -191,13 +191,20 @@ function Kit.Button(props: { [string]: any }): any
 end
 
 --[=[
-	@param text string
+	@param text string | () -> string
 	@param activated () -> ()
 	@param visible (() -> boolean)?
-	@param hint string?
+	@param hint (string | () -> string)?
+	@param accent boolean? -- keep the accent colour at rest, for a link such as a toast's Undo
 	@return TextButton -- a quiet text button that lights up on hover, such as "+ Add rule"
 ]=]
-function Kit.TextAction(text: string, activated: () -> (), visible: (() -> boolean)?, hint: string?): any
+function Kit.TextAction(
+	text: string | () -> string,
+	activated: () -> (),
+	visible: (() -> boolean)?,
+	hint: (string | () -> string)?,
+	accent: boolean?
+): any
 	local hovered = vide.source(false)
 
 	return create("TextButton")({
@@ -210,7 +217,7 @@ function Kit.TextAction(text: string, activated: () -> (), visible: (() -> boole
 		AutoButtonColor = false,
 		Text = text,
 		TextColor3 = function()
-			return if hovered() then Style.Accent else Style.TextFaint
+			return if accent or hovered() then Style.Accent else Style.TextFaint
 		end,
 		TextSize = Style.Size.Body,
 		Font = Enum.Font.BuilderSansMedium,
@@ -298,6 +305,15 @@ function Kit.RowButton(
 	local armed = vide.source(false)
 	local hovered = vide.source(false)
 	local confirm = icon == "Delete"
+	local disarm: thread? = nil
+
+	--[[ Stops a pending disarm timer, so an old arm cannot cancel a new one. ]]
+	local function cancelDisarm()
+		if disarm then
+			task.cancel(disarm)
+			disarm = nil
+		end
+	end
 
 	return create("TextButton")({
 		Size = UDim2.fromOffset(Style.Button, Style.Button),
@@ -319,18 +335,30 @@ function Kit.RowButton(
 		end,
 		MouseLeave = function()
 			hovered(false)
+			cancelDisarm()
+			armed(false)
 		end,
 		Activated = function()
 			if not confirm or armed() then
+				cancelDisarm()
 				armed(false)
 				activated()
 			else
 				armed(true)
-				task.delay(3, armed, false)
+				cancelDisarm()
+				disarm = task.delay(3, armed, false)
 			end
 		end,
 		Kit.Corner(Style.Radius.M),
-		Hint.On(hint or (if confirm then "Delete (click twice)" else icon)),
+		Hint.On(function()
+			if armed() then
+				return "Click again to delete"
+			end
+
+			local base = hint or (if confirm then "Delete (click twice)" else icon)
+
+			return if type(base) == "function" then base() else base
+		end),
 		Icon(icon, {
 			Size = UDim2.fromOffset(Style.Icon.M, Style.Icon.M),
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -368,13 +396,13 @@ end
 	@param query vide.Source<string>
 	@param placeholder string?
 	@param onEnter (() -> ())? -- called when Enter is pressed in the box
-	@return TextBox -- writes what is typed into `query`
+	@return TextBox -- shows `query` and writes what is typed into it
 ]=]
 function Kit.SearchBox(query: any, placeholder: string?, onEnter: (() -> ())?): any
 	return create("TextBox")({
 		Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 		BackgroundColor3 = Style.Field,
-		Text = "",
+		Text = query,
 		PlaceholderText = placeholder or "Search...",
 		PlaceholderColor3 = Style.TextFaint,
 		TextColor3 = Style.Text,

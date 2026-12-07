@@ -436,6 +436,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						LayoutOrder = nextOrder(),
 						Activated = function()
 							pickingIcon(not pickingIcon())
+							picking(false)
 						end,
 						corner(Style.Radius.S),
 						stroke(function()
@@ -476,6 +477,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 						LayoutOrder = nextOrder(),
 						Activated = function()
 							picking(not picking())
+							pickingIcon(false)
 						end,
 						Hint.On("Pick a colour"),
 						corner(Style.Radius.S),

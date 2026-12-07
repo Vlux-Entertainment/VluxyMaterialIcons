@@ -36,8 +36,9 @@ local vide = require("../Packages/vide")
 		Override.THEME takes the theme's
 	.Flush () -> () -- writes rule edits still waiting for the place
 	.Destroy () -> () -- flushes; call when the plugin unloads
-	.Say (text: string, renamed: boolean) -> () -- set by a panel to show a short message; `renamed`
-		marks the note that a theme was renamed, so the next message can join it
+	.Say (text: string, renamed: boolean, undo: (() -> ())?) -> () -- set by a panel to show a short message;
+		`renamed` marks the note that a theme was renamed, so the next message can join it; `undo`, when
+		given, shows an Undo button on the message
 	.Picked () -> () -- set by a panel, called on every pick, so it can close and scroll back its rules
 ]=]
 export type ThemeActions = {
@@ -54,7 +55,7 @@ export type ThemeActions = {
 	SetOverride: ({ Instance }, string, string?, string?) -> (),
 	Flush: () -> (),
 	Destroy: () -> (),
-	Say: (string, boolean) -> (),
+	Say: (string, boolean, (() -> ())?) -> (),
 	Picked: () -> (),
 }
 
@@ -75,8 +76,8 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 	local self: ThemeActions
 
 	--[[ Shows a short message through the panel's `Say`. ]]
-	local function say(text: string, renamed: boolean?)
-		self.Say(text, renamed == true)
+	local function say(text: string, renamed: boolean?, undo: (() -> ())?)
+		self.Say(text, renamed == true, undo)
 	end
 
 	--[[ @return { [string]: boolean } -- the names of the themes shared in the place, without " (place)" ]]
@@ -214,10 +215,17 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		end
 
 		local kept = {}
+		local index = 1
+		local gone: Themes.Theme? = nil
+		local wasShared = shared()[name]
+		local wasApplied = store.Applied() == name
 
-		for _, theme in store.Custom() do
+		for at, theme in store.Custom() do
 			if theme.Name ~= name then
 				table.insert(kept, theme)
+			else
+				index = at
+				gone = theme
 			end
 		end
 
@@ -239,6 +247,35 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		end
 
 		Store.Save(store)
+
+		local theme = gone
+
+		if not theme then
+			return
+		end
+
+		-- Undo brings back plugin settings only; the shared copy and the applied record stay gone
+		say(if wasApplied then `Deleted "{name}"; its icons stay` else `Deleted "{name}"`, false, function()
+			if Library.Find(Store.Snapshot(store), name) then
+				say(`Not restored: "{name}" is taken`)
+				return
+			end
+
+			store.Removed[name] = nil
+
+			local list = table.clone(store.Custom())
+
+			table.insert(list, math.min(index, #list + 1), theme)
+			store.Custom(list)
+			pick(name)
+			Store.Save(store)
+			say(
+				if wasApplied
+					then `Restored "{name}". Apply it again for your team`
+					elseif wasShared then `Restored "{name}". Share it again for your team`
+					else `Restored "{name}"`
+			)
+		end)
 	end
 
 	--[[ Applies the picked theme to the place and reports how many folders and models it styled. ]]
@@ -255,6 +292,8 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 			name = claimName(name)
 		end
 
+		local sharing = not readOnly and not shared()[name]
+
 		store.Applied(name)
 		changed(false)
 		Store.Save(store)
@@ -266,7 +305,9 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 					then "Apply stopped (see Output)"
 					elseif name == "Default" then "Cleared this plugin's icons and colours. Ctrl+Z undoes it"
 					elseif styled == 0 then "No folder or model names match this theme"
-					else `Styled {styled} item{if styled == 1 then "" else "s"}. Ctrl+Z undoes it`
+					else `Styled {styled} item{if styled == 1 then "" else "s"}{if sharing
+						then ", shared with the place"
+						else ""}. Ctrl+Z undoes it`
 			)
 		end, function()
 			-- in the sweep's undo step, so one undo takes back the whole Apply. The theme is looked up
@@ -299,6 +340,10 @@ function ThemeActions.new(store: Store.Store, place: PlaceConfig.PlaceConfig, ti
 		local new = string.gsub(typed, "^%s*(.-)%s*$", "%1")
 
 		if not Library.CanRename(Store.Snapshot(store), old, new) then
+			if new ~= old and new ~= "" then
+				say(`Can't rename: "{new}" is taken or reserved`)
+			end
+
 			return
 		end
 
