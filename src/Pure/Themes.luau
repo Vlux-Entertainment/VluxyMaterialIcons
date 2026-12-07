@@ -8,6 +8,7 @@
 ]=]
 
 local Rules = require("./Rules")
+local StudioIcons = require("./StudioIcons")
 
 --[=[
 	@interface Theme
@@ -26,6 +27,44 @@ export type Theme = { Name: string, Rules: { Rules.Rule }, Owner: number? }
 ]]
 local function rule(text: string, hex: string?, icon: string?): Rules.Rule
 	return { Text = text, Hex = hex, Mode = "Words", Icon = icon }
+end
+
+--[[
+	@param setName string -- "Classes", "Studio" or "Widgets"
+	@param icon string -- an icon name in that set; errors at require time when Studio has none
+	@return string -- the icon's rbxasset:// path
+]]
+local function studioUri(setName: string, icon: string): string
+	for _, set in StudioIcons.Sets do
+		if set.Name == setName then
+			for _, entry in set.Icons do
+				if entry.Name == icon then
+					return StudioIcons.Uri(set, entry)
+				end
+			end
+		end
+	end
+
+	error(`No Studio icon {setName}/{icon}`)
+end
+
+--[[
+	@param text string -- comma-separated names, matched as whole words
+	@param icon string -- a name in the Classes set
+	@return Rules.Rule
+]]
+local function classes(text: string, icon: string): Rules.Rule
+	return rule(text, nil, studioUri("Classes", icon))
+end
+
+--[[
+	@param setName string -- "Studio" or "Widgets"
+	@param text string -- comma-separated names, matched as whole words
+	@param icon string -- a name in that set
+	@return Rules.Rule
+]]
+local function glyphs(setName: string, text: string, icon: string): Rules.Rule
+	return rule(text, nil, studioUri(setName, icon))
 end
 
 --[=[
@@ -556,6 +595,148 @@ local Builtin: { Theme } = {
 			rule(
 				"resource, resources, res, asset, assets, static, report, reports, vehicle, car, boat, plane, building block, kit piece, model, prop, mesh, part, object, decoration, deco, furniture, prefab",
 				"FBC02D"
+			),
+		},
+	},
+	{
+		-- Studio's own class icons for the usual Roblox folder names; no tint.
+		Name = "StudioClasses",
+		Rules = {
+			classes("script, scripts, server, servers", "Script"),
+			classes("module, modules, lib, libs, library, libraries, shared, common", "ModuleScript"),
+			classes("client, clients, localscript, localscripts, local", "LocalScript"),
+			classes("sound, sounds, audio, sfx, music", "Sound"),
+			classes("animation, animations, anim, anims", "Animation"),
+			classes("remote, remotes, event, events, network, net", "RemoteEvent"),
+			classes("function, functions, rpc", "RemoteFunction"),
+			classes("bindable, bindables", "BindableEvent"),
+			classes("gui, guis, ui, screen, screens, hud, interface, interfaces, menu, menus", "ScreenGui"),
+			classes("model, models, prop, props, prefab, prefabs", "Model"),
+			classes("part, parts, brick, bricks", "Part"),
+			classes("mesh, meshes", "MeshPart"),
+			classes("decal, decals, image, images", "Decal"),
+			classes("texture, textures", "Texture"),
+			classes("particle, particles, vfx, effect, effects, fx", "ParticleEmitter"),
+			classes("light, lights", "PointLight"),
+			classes("lighting", "Lighting"),
+			classes("tool, tools, weapon, weapons, item, items, gear", "Tool"),
+			classes("character, characters, npc, npcs, rig, rigs, humanoid, humanoids", "Humanoid"),
+			classes("camera, cameras", "Camera"),
+			classes("config, configs, configuration, configurations, settings, setting", "Configuration"),
+			classes("value, values, data", "Value"),
+			classes("constraint, constraints", "RigidConstraint"),
+			classes("weld, welds", "WeldConstraint"),
+			classes("spawn, spawns, spawner, spawners", "SpawnLocation"),
+			classes("map, maps, level, levels", "Place"),
+			classes("world, worlds", "Workspace"),
+			classes("terrain, terrains", "Terrain"),
+			classes("package, packages", "PackageLink"),
+			classes("test, tests, testing, spec, specs", "TestService"),
+			classes("sky, skybox, skyboxes", "Sky"),
+			classes("atmosphere", "Atmosphere"),
+			classes("player, players", "Players"),
+			classes("team, teams", "Teams"),
+			classes("backpack, inventory, inventories", "Backpack"),
+			classes("vehicle, vehicles, car, cars", "VehicleSeat"),
+			classes("seat, seats", "Seat"),
+			classes("accessory, accessories, hat, hats", "Accessory"),
+			classes("clothing, clothes", "Shirt"),
+			classes("explosion, explosions", "Explosion"),
+			classes("highlight, highlights", "Highlight"),
+			classes("attachment, attachments", "Attachment"),
+			classes("trail, trails", "Trail"),
+			classes("beam, beams", "Beam"),
+			classes("dialog, dialogs, dialogue, dialogues", "Dialog"),
+			classes("style, styles, stylesheet, stylesheets, theme, themes", "StyleSheet"),
+			classes(
+				"localization, localisation, locale, locales, translation, translations, language, languages",
+				"LocalizationTable"
+			),
+			classes("material, materials", "MaterialVariant"),
+			classes("enum, enums", "Enum"),
+			classes("type, types", "Struct"),
+			classes("constant, constants", "Constant"),
+			classes("class, classes", "Class"),
+			classes("video, videos", "VideoFrame"),
+			classes("chat, chats", "Chat"),
+			classes("input, inputs, keybind, keybinds, controls", "InputContext"),
+		},
+	},
+	{
+		-- Studio's tool and panel glyphs for generic folder purposes; no tint.
+		Name = "StudioGlyphs",
+		Rules = {
+			glyphs(
+				"Studio",
+				"settings, setting, config, configs, configuration, setup, install, options, preferences",
+				"RibbonSetup"
+			),
+			glyphs("Studio", "analytics, metrics, stats, statistics, telemetry", "RibbonAnalysis"),
+			glyphs(
+				"Studio",
+				"lock, locked, security, secure, auth, permission, permissions, secret, secrets",
+				"RibbonLock"
+			),
+			glyphs("Studio", "search, find, query, queries", "RibbonFind"),
+			glyphs("Studio", "user, users, player, players, account, accounts, profile, profiles", "RibbonPlayerSmall"),
+			glyphs("Studio", "server, servers, backend", "RibbonServerSmall"),
+			glyphs("Studio", "client, clients, frontend", "RibbonClientSmall"),
+			glyphs("Studio", "network, networking, net, remote, remotes, replication", "RibbonClientServerSmall"),
+			glyphs("Studio", "notification, notifications, alert, alerts", "RibbonNotificationSmall"),
+			glyphs("Studio", "share, shared, export, exports", "RibbonShareSmall"),
+			glyphs("Studio", "queue, queues, pending", "RibbonImportQueue"),
+			glyphs("Studio", "layer, layers, layered", "RibbonLayered"),
+			glyphs("Studio", "group, groups, category, categories, misc, other", "RibbonGroupAsAFolder"),
+			glyphs("Studio", "material, materials", "RibbonMaterial"),
+			glyphs("Studio", "terrain, terrains", "RibbonTerrain"),
+			glyphs("Studio", "ugc, validation, validate, validator", "RibbonUGCValidation"),
+			glyphs("Studio", "update, updates, upgrade, migration, migrations, patch, patches", "RibbonUpdateSmall"),
+			glyphs("Studio", "snippet, snippets, sample, samples, example, examples, demo, demos", "RibbonCodeSnippet"),
+			glyphs("Studio", "color, colour, colors, colours, palette, palettes", "RibbonColor"),
+			glyphs("Studio", "placeholder, placeholders, stub, stubs, template, templates", "RibbonPlaceholder"),
+			glyphs("Studio", "script, scripts, code, source, src", "RibbonScript"),
+			glyphs("Studio", "module, modules, lib, libs, library, libraries", "RibbonModuleScript"),
+			glyphs("Studio", "physics, physical", "RibbonPhysical"),
+			glyphs("Studio", "react, roact, vide, fusion", "RibbonReactDevTools"),
+			glyphs("Studio", "trash, delete, deleted, bin, recycle", "RibbonDeleteSmall"),
+			glyphs("Studio", "anchor, anchors", "RibbonAnchor"),
+			glyphs("Widgets", "plugin, plugins, addon, addons, extension, extensions", "ManagePlugins"),
+			glyphs("Widgets", "asset, assets, resource, resources", "AssetManager"),
+			glyphs("Widgets", "ai, assistant, copilot", "Assistant"),
+			glyphs("Widgets", "breakpoint, breakpoints", "Breakpoints"),
+			glyphs("Widgets", "stack, stacks, trace, traces", "CallStack"),
+			glyphs("Widgets", "collision, collisions", "CollisionGroups"),
+			glyphs("Widgets", "command, commands, cmd, cli", "CommandBar"),
+			glyphs("Widgets", "draft, drafts, doc, docs, documentation, note, notes", "Draft"),
+			glyphs("Widgets", "wind, weather", "GlobalWindControl"),
+			glyphs("Widgets", "output, log, logs, console", "Output"),
+			glyphs("Widgets", "performance, perf, profiling, benchmark, benchmarks", "Performance"),
+			glyphs("Widgets", "properties, property, attributes, attribute", "Properties"),
+			glyphs("Widgets", "run, runs, runner, runners", "RunScript"),
+			glyphs("Widgets", "lint, linting, analysis, analyzer", "ScriptAnalysis"),
+			glyphs("Widgets", "archive, archives, backup, backups, recovery, restore", "ScriptRecovery"),
+			glyphs("Widgets", "style, styles, theme, themes", "StyleEditor"),
+			glyphs("Widgets", "tag, tags", "TagEditor"),
+			glyphs("Widgets", "toolbox, marketplace", "Toolbox"),
+			glyphs("Widgets", "sound, sounds, audio, music, sfx", "ViewSounds"),
+			glyphs("Widgets", "visualization, visualizations, visualisation, gizmo, gizmos", "VisualizationModes"),
+			glyphs("Widgets", "watch, watcher, watchers", "Watch"),
+			glyphs("Widgets", "annotation, annotations, comment, comments", "Annotations"),
+			glyphs("Widgets", "history, histories, changelog, changelogs, activity", "ActivityHistory"),
+			glyphs("Widgets", "animation, animations, anim, anims", "AnimationEditor"),
+			glyphs("Widgets", "avatar, avatars", "AvatarPreviewer"),
+			glyphs("Widgets", "debug, debugger, debugging, bug, bugs", "CompositorDebugger"),
+			glyphs("Widgets", "device, devices, mobile, safe area", "DeviceSafeArea"),
+			glyphs("Widgets", "import, imports, importer", "MeshImporter"),
+			glyphs(
+				"Widgets",
+				"data, database, storage, store, stores, datastore, datastores, save, saves",
+				"ObjectBrowser"
+			),
+			glyphs(
+				"Widgets",
+				"localization, localisation, translation, translations, locale, locales",
+				"LocalizationTools"
 			),
 		},
 	},

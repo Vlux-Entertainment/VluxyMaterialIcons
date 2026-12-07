@@ -37,6 +37,8 @@ local APPLY_WIDTH = Style.ApplyWidth
 local KIND_HINTS = {
 	MaterialIcons = "Material folder icons by name",
 	StandardColored = "Colours only, no icons",
+	StudioClasses = "Studio class icons by name",
+	StudioGlyphs = "Studio tool glyphs by purpose",
 	Default = "Removes the icons and tints this plugin set",
 }
 

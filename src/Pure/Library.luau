@@ -319,8 +319,13 @@ end
 	@within Library
 	The names the panel shows for built-in themes whose own names are not for people.
 ]=]
-Library.ShownNames =
-	{ Default = "None", MaterialIcons = "Material Icons", StandardColored = "Standard Colored" } :: { [string]: string }
+Library.ShownNames = {
+	Default = "None",
+	MaterialIcons = "Material Icons",
+	StandardColored = "Standard Colored",
+	StudioClasses = "Studio Classes",
+	StudioGlyphs = "Studio Glyphs",
+} :: { [string]: string }
 
 --[=[
 	@param name string

@@ -14,7 +14,7 @@ colours based on their names, like the Material Icon Theme does in VS Code.
 ## First use
 
 1. Click **Material Icons** in the Plugins toolbar to open the panel.
-2. Pick a theme: **Material Icons** (folder icons and colours), **Standard Colored** (colours only) or
+2. Pick a theme: **Material Icons** (folder icons and colours), **Standard Colored** (colours only), **Studio Classes** or **Studio Glyphs** (Studio's own icons) or
    one of your own.
 3. Press **Apply** (in the panel or on the toolbar). Every folder and model in the place is styled at
    once.
