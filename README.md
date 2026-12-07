@@ -5,10 +5,11 @@ colours based on their names, like the Material Icon Theme does in VS Code.
 
 ## Install
 
-- **Creator Store:** link to come once published. Click **Get**, then find it under Studio's Plugins tab.
-- **From a file:** download `VluxyMaterialIcons.rbxmx` from the
-  [latest release](https://github.com/Vlux-Entertainment/VluxyMaterialIcons/releases/latest) and put it
-  in Studio's Plugins folder (Plugins tab, then Plugins Folder). Restart Studio.
+- **From a file:** download `VluxyMaterialIcons.rbxmx` from
+  [Releases](https://github.com/Vlux-Entertainment/VluxyMaterialIcons/releases) and put it in Studio's
+  Plugins folder (Plugins tab, then Plugins Folder). Restart Studio.
+- **From source:** clone the repo, run `rokit install` and `npm run packages:refresh`, then
+  `npm run plugin:build`. It installs the plugin into Studio's Plugins folder.
 
 ## First use
 
