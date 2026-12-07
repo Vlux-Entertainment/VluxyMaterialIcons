@@ -30,7 +30,9 @@ local HEADER = Style.Header
 local DIM = Style.TextDim
 local FAINT = Style.TextFaint
 local ACCENT = Style.Accent
-local WIDE = 420
+local SHARE = 0.25
+local MIN_HEIGHT = 170
+local LABEL_WIDTH = 84
 local NO_TINT = "2A2C32"
 
 local corner = Kit.Corner
@@ -227,6 +229,38 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		})
 	end
 
+	--[[
+		@param name string
+		@param children { any }
+		@param visible (() -> boolean)?
+		@return Frame -- one property row: its name in the label column, then its controls
+	]]
+	local function property(name: string, children: { any }, visible: (() -> boolean)?): any
+		table.insert(
+			children,
+			1,
+			create("TextLabel")({
+				Size = UDim2.fromOffset(LABEL_WIDTH, Style.Height.Inline),
+				BackgroundTransparency = 1,
+				Text = name,
+				TextColor3 = DIM,
+				TextSize = Style.Size.Body,
+				Font = Enum.Font.BuilderSansMedium,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = 0,
+			})
+		)
+		table.insert(children, list(Style.Space.M, true))
+
+		return create("Frame")({
+			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
+			BackgroundTransparency = 1,
+			LayoutOrder = Kit.NextOrder(),
+			Visible = visible or true,
+			table.unpack(children),
+		})
+	end
+
 	--[[ @return Frame -- a row of controls sized to its content ]]
 	local function group(children: { any }): any
 		table.insert(children, list(Style.Space.M, true))
@@ -257,9 +291,61 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 
 	trackSelection()
 
+	--[[ @return TextButton -- the icon preview that opens the picker ]]
+	local function iconButton(): any
+		return create("TextButton")({
+			Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+			BackgroundColor3 = FIELD,
+			Text = function()
+				local _, mixed = icon()
+
+				return if mixed then "—" else ""
+			end,
+			TextColor3 = DIM,
+			TextSize = Style.Size.Body,
+			Font = Enum.Font.BuilderSansMedium,
+			LayoutOrder = 1,
+			Activated = function()
+				pickingColor(false)
+				pickingIcon(not pickingIcon())
+			end,
+			Hint.On("Pick an icon for these"),
+			corner(Style.Radius.S),
+			Kit.Stroke(function()
+				return if pickingIcon() then ACCENT else Style.InputStroke
+			end),
+			create("ImageLabel")({
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Image = function()
+					local id = icon()
+
+					return if id then Rules.IconUri(id) else ""
+				end,
+			}),
+		})
+	end
+
+	--[[ @return TextLabel -- what the icon row says beside its preview ]]
+	local function iconNote(): any
+		return create("TextLabel")({
+			Size = UDim2.fromOffset(0, Style.Height.Inline),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Text = function()
+				local id, mixed = icon()
+
+				return if mixed then "Mixed" elseif id then "Click to change" else "None"
+			end,
+			TextColor3 = FAINT,
+			TextSize = Style.Size.Caption,
+			Font = Enum.Font.BuilderSans,
+			LayoutOrder = 2,
+		})
+	end
+
 	return create("Frame")({
-		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, SHARE),
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Style.Card,
@@ -267,6 +353,7 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 		Visible = function()
 			return #selected() > 0
 		end,
+		create("UISizeConstraint")({ MinSize = Vector2.new(0, MIN_HEIGHT) }),
 		vide.action(function(instance: Instance)
 			local pane = instance :: GuiObject
 
@@ -284,169 +371,110 @@ local function OverridePane(store: Store.Store, actions: ThemeActions.ThemeActio
 			BackgroundColor3 = Style.Divider,
 			BorderSizePixel = 0,
 		}),
-		create("Frame")({
-			Size = UDim2.fromScale(1, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+		create("TextLabel")({
+			Size = UDim2.new(1, -Style.Space.M * 2, 0, 28),
+			Position = UDim2.fromOffset(Style.Space.M, 4),
 			BackgroundTransparency = 1,
-			padding(Style.Space.M, Style.Space.M),
+			Text = function()
+				local all = selected()
+				local models = false
+
+				for _, instance in all do
+					models = models or instance:IsA("Model")
+				end
+
+				return if #all == 1 then all[1].Name else `{#all} {if models then "items" else "folders"}`
+			end,
+			TextColor3 = Style.Text,
+			TextSize = Style.Size.Row,
+			Font = Enum.Font.BuilderSansBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}),
+		create("ScrollingFrame")({
+			Size = UDim2.new(1, 0, 1, -34),
+			Position = UDim2.fromOffset(0, 34),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			CanvasSize = UDim2.fromScale(0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 4,
+			ScrollBarImageColor3 = Style.ScrollBar,
+			padding(Style.Space.M, Style.Space.S),
 			list(Style.Space.S),
-			create("TextLabel")({
-				Size = UDim2.new(1, 0, 0, 18),
-				BackgroundTransparency = 1,
-				Text = function()
-					local all = selected()
-					local models = false
-
-					for _, instance in all do
-						models = models or instance:IsA("Model")
-					end
-
-					return if #all == 1 then all[1].Name else `{#all} {if models then "items" else "folders"}`
-				end,
-				TextColor3 = Style.Text,
-				TextSize = Style.Size.Row,
-				Font = Enum.Font.BuilderSansBold,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				LayoutOrder = Kit.NextOrder(),
-			}),
-			create("Frame")({
-				Size = UDim2.fromScale(1, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				LayoutOrder = Kit.NextOrder(),
-				create("UIListLayout")({
-					Padding = UDim.new(0, Style.Space.M),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-					FillDirection = function()
-						return if width() >= WIDE then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
-					end,
-				}),
+			property("State", {
 				group({
 					segment("Auto", "Use the theme"),
 					segment("Custom", "Give these their own icon or colour"),
 					segment("Off", "Apply never changes these"),
 				}),
-				group({
-					Kit.FieldLabel("Icon"),
-					create("TextButton")({
-						Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-						BackgroundColor3 = FIELD,
-						Text = function()
-							local _, mixed = icon()
-
-							return if mixed then "—" else ""
-						end,
-						TextColor3 = DIM,
-						TextSize = Style.Size.Body,
-						Font = Enum.Font.BuilderSansMedium,
-						LayoutOrder = Kit.NextOrder(),
-						Activated = function()
-							pickingColor(false)
-							pickingIcon(not pickingIcon())
-						end,
-						Hint.On("Pick an icon for these"),
-						corner(Style.Radius.S),
-						Kit.Stroke(function()
-							return if pickingIcon() then ACCENT else Style.InputStroke
-						end),
-						create("ImageLabel")({
-							Size = UDim2.fromScale(1, 1),
-							BackgroundTransparency = 1,
-							Image = function()
-								local id = icon()
-
-								return if id then Rules.IconUri(id) else ""
-							end,
-						}),
-					}),
-					create("Frame")({
-						Size = UDim2.fromOffset(0, Style.Height.Inline),
-						AutomaticSize = Enum.AutomaticSize.X,
-						BackgroundTransparency = 1,
-						Visible = hasFolder,
-						LayoutOrder = Kit.NextOrder(),
-						list(Style.Space.M, true),
-						Kit.FieldLabel("Colour"),
-						create("TextButton")({
-							Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-							BackgroundColor3 = function()
-								return Color3.fromRGB(Hex.ToRgb(hex() or NO_TINT))
-							end,
-							Text = "",
-							LayoutOrder = Kit.NextOrder(),
-							Activated = function()
-								pickingIcon(false)
-								pickingColor(not pickingColor())
-							end,
-							Hint.On("Pick a colour for these"),
-							corner(Style.Radius.S),
-							Kit.Stroke(function()
-								return if pickingColor() then ACCENT else Style.InputStroke
-							end),
-						}),
-						Kit.Field(function()
-							local now, mixed = hex()
-
-							return if mixed then "" elseif now then "#" .. now else "none"
-						end, Style.HexWidth, commitHex, "mixed"),
-					}),
-				}),
 			}),
-			vide.show(function()
-				local now = kind()
+			property("Icon", { iconButton(), iconNote() }),
+			property("Colour", {
+				create("TextButton")({
+					Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+					BackgroundColor3 = function()
+						return Color3.fromRGB(Hex.ToRgb(hex() or NO_TINT))
+					end,
+					Text = "",
+					LayoutOrder = 1,
+					Activated = function()
+						pickingIcon(false)
+						pickingColor(not pickingColor())
+					end,
+					Hint.On("Pick a colour for these"),
+					corner(Style.Radius.S),
+					Kit.Stroke(function()
+						return if pickingColor() then ACCENT else Style.InputStroke
+					end),
+				}),
+				Kit.Field(function()
+					local now, mixed = hex()
 
-				return now == "Custom" or now == "Off"
-			end, function()
-				return Kit.Own(create("Frame")({
-					Size = UDim2.new(1, 0, 0, Style.Height.Inline),
-					BackgroundTransparency = 1,
-					LayoutOrder = Kit.NextOrder(),
-					list(Style.Space.M, true),
-					Hint.On("What the applied theme would give these on Auto"),
-					create("TextLabel")({
-						Size = UDim2.fromOffset(0, Style.Height.Inline),
-						AutomaticSize = Enum.AutomaticSize.X,
+					return if mixed then "" elseif now then "#" .. now else "none"
+				end, Style.HexWidth, commitHex, "mixed"),
+			}, hasFolder),
+			property("Theme gives", {
+				create("Frame")({
+					Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
+					BackgroundColor3 = function()
+						local rule = themeGives()
+
+						return Color3.fromRGB(Hex.ToRgb(if rule and rule.Hex then rule.Hex else NO_TINT))
+					end,
+					BackgroundTransparency = 0.3,
+					LayoutOrder = 1,
+					Visible = function()
+						return (themeGives()) ~= nil
+					end,
+					corner(Style.Radius.S),
+					create("ImageLabel")({
+						Size = UDim2.fromScale(1, 1),
 						BackgroundTransparency = 1,
-						Text = function()
-							local rule, differ = themeGives()
-
-							return if differ
-								then "Theme gives: varies"
-								elseif rule then "Theme gives"
-								else "Theme gives: nothing"
-						end,
-						TextColor3 = FAINT,
-						TextSize = Style.Size.Caption,
-						Font = Enum.Font.BuilderSansMedium,
-						LayoutOrder = 1,
-					}),
-					create("Frame")({
-						Size = UDim2.fromOffset(Style.Swatch, Style.Swatch),
-						BackgroundColor3 = function()
+						ImageTransparency = 0.3,
+						Image = function()
 							local rule = themeGives()
 
-							return Color3.fromRGB(Hex.ToRgb(if rule and rule.Hex then rule.Hex else NO_TINT))
+							return if rule and rule.Icon then Rules.IconUri(rule.Icon) else ""
 						end,
-						BackgroundTransparency = 0.3,
-						LayoutOrder = 2,
-						Visible = function()
-							return (themeGives()) ~= nil
-						end,
-						corner(Style.Radius.S),
-						create("ImageLabel")({
-							Size = UDim2.fromScale(1, 1),
-							BackgroundTransparency = 1,
-							ImageTransparency = 0.3,
-							Image = function()
-								local rule = themeGives()
-
-								return if rule and rule.Icon then Rules.IconUri(rule.Icon) else ""
-							end,
-						}),
 					}),
-				}))
-			end),
+				}),
+				create("TextLabel")({
+					Size = UDim2.fromOffset(0, Style.Height.Inline),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundTransparency = 1,
+					Text = function()
+						local rule, differ = themeGives()
+
+						return if differ then "Varies" elseif rule then "On Auto" else "Nothing"
+					end,
+					TextColor3 = FAINT,
+					TextSize = Style.Size.Caption,
+					Font = Enum.Font.BuilderSans,
+					LayoutOrder = 2,
+				}),
+				Hint.On("What the applied theme would give these on Auto"),
+			}),
 			vide.show(pickingIcon, function()
 				return Kit.Own(IconPicker(function()
 					return (icon())
