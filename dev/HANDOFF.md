@@ -27,11 +27,6 @@ Code map: `src/Pure` (Rules, Library, Themes, Lists, Hex, Text, Window; Lune-tes
 `src/State/Store.luau`, `src/Ui` (Panel = layout, ThemeList, RuleList (windowed), RuleEditor,
 IconPicker, ColorWheel, Controls, Hint, Kit, Style, Icons).
 
-## Owner decision pending
-
-CLAUDE.md rule 7 says the place config is written only by "Save to place". Apply now also records
-the applied theme there. The owner was asked to approve the new wording (Share and Apply).
-
 ## Studio / Rojo-Hub
 
 Project `vluxymaterialicons`; the dev place is the same one VluxyBuildingTools uses. Move the place
