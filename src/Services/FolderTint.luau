@@ -54,6 +54,13 @@ local ROOTS = {
 
 local FolderTint = {}
 
+--[=[
+	@prop Roots { string }
+	@within FolderTint
+	The services that hold the place's own content; Studio's and Roblox's UI live elsewhere.
+]=]
+FolderTint.Roots = ROOTS
+
 --[[
 	@param instance Instance
 	@return boolean -- whether the plugin tints this kind of instance
