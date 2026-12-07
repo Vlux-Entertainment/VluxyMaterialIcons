@@ -32,8 +32,11 @@ local function say(...)
 end
 -- stubs match FolderTint and PlaceConfig: they print, report success and call the done callbacks
 local tint = {
-	Apply = function(name, _progress, done)
+	Apply = function(name, styled, done)
 		say("Apply", name)
+		if styled then
+			styled(12)
+		end
 		if done then
 			done()
 		end

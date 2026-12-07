@@ -43,8 +43,8 @@ Project `vluxymaterialicons`; the dev place is the same one VluxyBuildingTools u
 back with `request_place` for VluxyBuildingTools work. Pressing Play shows the panel:
 `default.project.json` (dev only) copies `src` to `ReplicatedStorage.VMI_PreviewSource` and runs
 `dev/Preview.client.luau`, which mounts the panel at plugin size with the real `ThemeActions` and
-printing stubs for FolderTint and PlaceConfig. Click with Studio MCP `user_mouse_input` (add the top-bar
-inset); `_G.VMI` holds `store` and `actions`. The plugin build never includes it. Studio MCP
+printing stubs for FolderTint and PlaceConfig. Click with Studio MCP `user_mouse_input` at
+AbsolutePosition (it adds the top-bar inset itself); `_G.VMI` holds `store` and `actions`. The plugin build never includes it. Studio MCP
 `execute_luau` caches `require` results between calls: test code must clone the source folder and
 require the clone.
 
@@ -57,11 +57,16 @@ and suggest changes -> an Opus lead chooses -> Sonnet builds -> verify -> Opus S
 gate passes the stage or lists the changes for the next round (at most 3 rounds, then ask the user).
 
 0. Play-test harness. Done.
-1. Style rules (write down the current look: spacing, radius, type, colour), first run and navigation.
-2. Themes flow: pick, preview, apply, edit rules, share.
+1. Style rules (`dev/STYLE.md`), first run and navigation. Done.
+2. Themes flow: pick, preview, apply, edit rules, share. Carry-overs: clear the rules search when
+   the theme changes; custom rows have no Copy.
 3. Folders page: tree, properties pane, overrides.
-4. Visual polish to the style rules; Studio light and dark themes; hover hints.
+4. Visual polish to the style rules; Studio light and dark themes; hover hints. Carry-overs: hover
+   and focus states missing on rows, tabs and fields; blank swatch on an empty theme; long hints
+   cover controls.
 5. Robustness: large places, undo, Team Create, errors, no loading in play-test data models.
+   Carry-overs: `renameNext` can stay set when theme search hides the new row; hand-test Escape on
+   the Folders right-click menu (Play mode eats Escape).
 6. Release: toolbar icon, README and screenshots, public-repo check, final Fable gate.
 
 ## Assets

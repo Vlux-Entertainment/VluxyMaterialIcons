@@ -191,6 +191,45 @@ function Kit.Button(props: { [string]: any }): any
 end
 
 --[=[
+	@param text string
+	@param activated () -> ()
+	@param visible (() -> boolean)?
+	@param hint string?
+	@return TextButton -- a quiet text button that lights up on hover, such as "+ Add rule"
+]=]
+function Kit.TextAction(text: string, activated: () -> (), visible: (() -> boolean)?, hint: string?): any
+	local hovered = vide.source(false)
+
+	return create("TextButton")({
+		Size = UDim2.fromOffset(0, Style.Height.Inline),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = Style.Header,
+		BackgroundTransparency = function()
+			return if hovered() then 0 else 1
+		end,
+		AutoButtonColor = false,
+		Text = text,
+		TextColor3 = function()
+			return if hovered() then Style.Accent else Style.TextFaint
+		end,
+		TextSize = Style.Size.Body,
+		Font = Enum.Font.BuilderSansMedium,
+		LayoutOrder = Kit.NextOrder(),
+		Visible = visible or true,
+		Activated = activated,
+		MouseEnter = function()
+			hovered(true)
+		end,
+		MouseLeave = function()
+			hovered(false)
+		end,
+		if hint then Hint.On(hint) else nil,
+		Kit.Corner(Style.Radius.M),
+		Kit.Padding(Style.Space.M, 0),
+	})
+end
+
+--[=[
 	@param text () -> string
 	@param width number
 	@param commit (text: string) -> ()

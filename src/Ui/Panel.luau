@@ -12,7 +12,6 @@
 
 local FolderTree = require("./FolderTree")
 local Hint = require("./Hint")
-local Icon = require("./Icons")
 local Kit = require("./Kit")
 local Library = require("../Pure/Library")
 local OverridePane = require("./OverridePane")
@@ -34,11 +33,8 @@ local BACKGROUND = Style.Background
 local HEADER = Style.Header
 local FIELD = Style.Field
 local TEXT = Style.Text
-local FAINT = Style.TextFaint
 local DIM = Style.TextDim
 local ACCENT = Style.Accent
-local BUTTON = Style.Button
-local BUTTON_GAP = Kit.ButtonGap
 local BUTTON_INSET = Style.ButtonInset
 local HEADER_HEIGHT = Kit.HeaderHeight
 local PAGES = { "Themes", "Folders" }
@@ -176,7 +172,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 			AutoButtonColor = false,
 			Text = name,
 			TextColor3 = function()
-				return if chosen() then TEXT else FAINT
+				return if chosen() then TEXT else DIM
 			end,
 			TextSize = Style.Size.Body,
 			Font = Enum.Font.BuilderSansMedium,
@@ -212,33 +208,25 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					pageTab(PAGES[1], 1),
 					pageTab(PAGES[2], 2),
 				}),
-				rowButton("Add", BUTTON_INSET + BUTTON + BUTTON_GAP, themesOn, function()
-					actions.MakeCustom(false)
-				end, "New empty theme (to build on one, Copy it instead)"),
-				rowButton(
-					"Settings",
-					BUTTON_INSET,
-					function()
-						return true
-					end,
-					function()
-						if vide.untrack(page) == "Settings" then
-							page(lastPage)
-						else
-							lastPage = vide.untrack(page)
-							page("Settings")
-						end
-					end,
-					"Settings",
-					function()
-						return if page() == "Settings" then ACCENT else TEXT
+				rowButton("Settings", BUTTON_INSET, function()
+					return true
+				end, function()
+					if vide.untrack(page) == "Settings" then
+						page(lastPage)
+					else
+						lastPage = vide.untrack(page)
+						page("Settings")
 					end
-				),
+				end, function()
+					return if page() == "Settings" then `Back to {lastPage}` else "Settings"
+				end, function()
+					return if page() == "Settings" then ACCENT else TEXT
+				end),
 			}),
 		})
 	end
 
-	--[[ @return Frame -- the rules of the picked theme, named in the header, with a lock when read-only ]]
+	--[[ @return Frame -- the rules of the picked theme, named in the header, with "Copy to edit" when read-only ]]
 	local rootHeight = vide.source(600)
 	local topContent = vide.source(0)
 	local headHeight = vide.source(0)
@@ -275,9 +263,21 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		end)
 	end
 
-	--[[ @return Frame -- the rules header: whose rules, a lock when read-only, Add rule and search ]]
+	--[[ @return Frame -- the rules header: whose rules, "Copy to edit" when read-only, Add rule and search ]]
 	local function rulesHeader(parts: { any }): any
-		local addHovered = vide.source(false)
+		local copyToEdit = Kit.TextAction("Copy to edit", function()
+			actions.MakeCustom(true)
+		end, function()
+			return not customOn() and not noneOn()
+		end, "Built-in and shared themes are read-only. This makes your own copy.")
+
+		copyToEdit.AnchorPoint = Vector2.new(1, 0.5)
+		copyToEdit.Position = UDim2.fromScale(1, 0.5)
+		copyToEdit.LayoutOrder = 0
+
+		local addRuleButton = Kit.TextAction("+ Add rule", addRule, customOn, "New rules go first, so they win")
+
+		addRuleButton.LayoutOrder = 2
 
 		return create("Frame")({
 			Size = UDim2.fromScale(1, 0),
@@ -300,7 +300,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				divider(),
 				titleLine({
 					create("TextLabel")({
-						Size = UDim2.new(1, -24, 1, 0),
+						Size = UDim2.new(1, -96, 1, 0),
 						BackgroundTransparency = 1,
 						RichText = true,
 						Text = function()
@@ -316,45 +316,10 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 					}),
-					Icon("Lock", {
-						Size = UDim2.fromOffset(Style.Icon.M, Style.Icon.M),
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.fromScale(1, 0.5),
-						ImageColor3 = FAINT,
-						Visible = function()
-							return not customOn() and not noneOn()
-						end,
-						Hint.On("Read-only. Copy the theme to edit it."),
-					}),
+					copyToEdit,
 				}),
 			}),
-			create("TextButton")({
-				Size = UDim2.fromOffset(0, Style.Height.Inline),
-				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundColor3 = HEADER,
-				BackgroundTransparency = function()
-					return if addHovered() then 0 else 1
-				end,
-				AutoButtonColor = false,
-				Text = "+ Add rule",
-				TextColor3 = function()
-					return if addHovered() then ACCENT else FAINT
-				end,
-				TextSize = Style.Size.Body,
-				Font = Enum.Font.BuilderSansMedium,
-				LayoutOrder = 2,
-				Visible = customOn,
-				Activated = addRule,
-				MouseEnter = function()
-					addHovered(true)
-				end,
-				MouseLeave = function()
-					addHovered(false)
-				end,
-				Hint.On("New rules go first, so they win"),
-				corner(Style.Radius.M),
-				padding(Style.Space.M, 0),
-			}),
+			addRuleButton,
 			table.unpack(parts),
 		})
 	end

@@ -67,6 +67,7 @@ local function ThemeList(
 	shared: () -> { [string]: boolean }
 ): { any }
 	local changed = actions.Changed
+	local renameNext = vide.source("")
 
 	local function names(): { string }
 		return Library.Names(current())
@@ -209,6 +210,17 @@ local function ThemeList(
 				vide.action(function(instance: Instance)
 					local box = instance :: TextBox
 
+					vide.effect(function()
+						if renameNext() == name() then
+							task.defer(function()
+								renameNext("")
+								box:CaptureFocus()
+								box.SelectionStart = 1
+								box.CursorPosition = #box.Text + 1
+							end)
+						end
+					end)
+
 					box.FocusLost:Connect(function()
 						actions.Rename(vide.untrack(name), box.Text)
 						box.Text = vide.untrack(name)
@@ -302,6 +314,7 @@ local function ThemeList(
 			rowButton("Copy", BUTTON_INSET, copyable, function()
 				actions.Pick(name())
 				actions.MakeCustom(true)
+				renameNext(vide.untrack(store.Active))
 			end, "Copy to edit"),
 			create("TextButton")({
 				Size = UDim2.fromOffset(APPLY_WIDTH, Style.Height.Inline),
@@ -315,7 +328,7 @@ local function ThemeList(
 				end,
 				AutoButtonColor = false,
 				Text = function()
-					return if applied() then "Reapply" else "Apply"
+					return if none() then "Clear" elseif applied() then "Reapply" else "Apply"
 				end,
 				TextColor3 = function()
 					return if quiet() then ACCENT else Style.White
@@ -330,9 +343,13 @@ local function ThemeList(
 				Font = Enum.Font.BuilderSansBold,
 				Activated = actions.Apply,
 				Hint.On(function()
-					return if applied() and changed()
-						then "Changed: Reapply to update the place"
-						else "Style every folder and model now, including ones added or renamed since the last Apply"
+					if none() then
+						return "Remove every icon and colour this plugin set. One undo step (Ctrl+Z)."
+					elseif applied() and changed() then
+						return "Changed: Reapply to update the place"
+					end
+
+					return "Style every folder and model by name. One undo step (Ctrl+Z). Saved in the place, so your team sees it."
 				end),
 				corner(Style.Radius.M),
 				create("UIStroke")({
@@ -347,6 +364,9 @@ local function ThemeList(
 	local query = vide.source("")
 
 	return {
+		Kit.Label("Pick a theme, then Apply to style your Explorer.", Style.TextDim, function()
+			return store.Applied() == ""
+		end),
 		create("Frame")({
 			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
 			BackgroundTransparency = 1,
@@ -370,6 +390,10 @@ local function ThemeList(
 				return themeRow(name, index, query)
 			end),
 		}),
+		Kit.TextAction("+ New theme", function()
+			actions.MakeCustom(false)
+			renameNext(vide.untrack(store.Active))
+		end, nil, "An empty theme. To start from one you like, copy it instead"),
 	}
 end
 
