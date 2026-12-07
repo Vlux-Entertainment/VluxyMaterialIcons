@@ -36,7 +36,6 @@ local MAX_SHARE = 0.8
 local GRIP = 6
 local MIN_HEIGHT = 100
 local LABEL_WIDTH = 84
-local NO_TINT = "2A2C32"
 local THEME = Override.THEME
 local MIXED = "—"
 local CHECK = Style.Icon.M
@@ -299,7 +298,7 @@ local function OverridePane(
 
 				return if mixed then "Mixed" elseif now then now.Source else ""
 			end,
-			TextColor3 = FAINT,
+			TextColor3 = DIM,
 			TextSize = Style.Size.Caption,
 			Font = Enum.Font.BuilderSans,
 			LayoutOrder = 3,
@@ -385,7 +384,7 @@ local function OverridePane(
 				BackgroundTransparency = 1,
 				Text = name,
 				TextColor3 = function()
-					return if greyed() then Style.Off else DIM
+					return if greyed() then FAINT else DIM
 				end,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSansMedium,
@@ -485,7 +484,7 @@ local function OverridePane(
 						else "None"
 				end,
 				TextColor3 = function()
-					return if unmanaged() then Style.Off else Style.Text
+					return if unmanaged() then FAINT else Style.Text
 				end,
 				TextSize = Style.Size.Body,
 				Font = Enum.Font.BuilderSans,
@@ -516,10 +515,16 @@ local function OverridePane(
 					BackgroundColor3 = function()
 						local now, mixed = shared("Hex")
 
-						return Color3.fromRGB(Hex.ToRgb(if now and now.Value and not mixed then now.Value else NO_TINT))
+						if now and now.Value and not mixed and not noTint() then
+							return Color3.fromRGB(Hex.ToRgb(now.Value))
+						end
+
+						return FIELD
 					end,
 					BackgroundTransparency = function()
-						return if noTint() then 0.6 else 0
+						local now, mixed = shared("Hex")
+
+						return if now and now.Value and not mixed and not noTint() then 0 else 1
 					end,
 					Text = function()
 						local _, mixed = shared("Hex")
@@ -547,7 +552,7 @@ local function OverridePane(
 					PlaceholderText = "mixed",
 					PlaceholderColor3 = FAINT,
 					TextColor3 = function()
-						return if noTint() then Style.Off else Style.Text
+						return if noTint() then FAINT else Style.Text
 					end,
 					TextEditable = function()
 						return not noTint()
@@ -558,18 +563,12 @@ local function OverridePane(
 					ClipsDescendants = true,
 					LayoutOrder = 2,
 					corner(Style.Radius.S),
+					Kit.FocusStroke(),
 					vide.action(function(instance: Instance)
 						local box = instance :: TextBox
-						local stroke = Instance.new("UIStroke")
 
-						stroke.Color = Style.InputStroke
-						stroke.Parent = box
-						-- on the box's own signals, so Destroy of the box ends them
-						box.Focused:Connect(function()
-							stroke.Color = ACCENT
-						end)
+						-- on the box's own signal, so Destroy of the box ends it
 						box.FocusLost:Connect(function()
-							stroke.Color = Style.InputStroke
 							commitHex(box.Text)
 							box.Text = vide.untrack(hexText)
 						end)
@@ -621,7 +620,7 @@ local function OverridePane(
 			create("TextButton")({
 				Size = UDim2.fromOffset(CHECK, CHECK),
 				BackgroundColor3 = function()
-					return if managedState() == "On" then Style.AccentStrong else FIELD
+					return if managedState() == "On" then Style.Accent else FIELD
 				end,
 				Text = function()
 					return if managedState() == "Mixed" then MIXED else ""
@@ -634,7 +633,7 @@ local function OverridePane(
 				Activated = toggleManaged,
 				corner(Style.Radius.S),
 				Kit.Stroke(function()
-					return if managedState() == "On" then Style.AccentStrong else Style.InputStroke
+					return if managedState() == "On" then Style.Accent else Style.InputStroke
 				end),
 				Icon("Check", {
 					Size = UDim2.fromOffset(CHECK - 2, CHECK - 2),

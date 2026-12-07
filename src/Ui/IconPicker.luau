@@ -250,7 +250,7 @@ local function gridCell(selected: () -> boolean, props: { [any]: any }): any
 		props,
 		create("UIStroke")({
 			Color = ACCENT,
-			Thickness = 1.5,
+			Thickness = 1,
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 			Enabled = selected,
 		})
@@ -295,47 +295,6 @@ local function gridCell(selected: () -> boolean, props: { [any]: any }): any
 	)
 
 	return create("TextButton")(props)
-end
-
---[[
-	@param name string
-	@param order number
-	@param tab () -> string -- the open tab
-	@param open (name: string) -> ()
-	@return TextButton -- one segment of the tabs row; the open one is filled and underlined
-]]
-local function tabButton(name: string, order: number, tab: () -> string, open: (string) -> ()): any
-	local function chosen(): boolean
-		return tab() == name
-	end
-
-	return create("TextButton")({
-		Size = UDim2.fromScale(1 / #TABS, 1),
-		BackgroundColor3 = HEADER,
-		BackgroundTransparency = function()
-			return if chosen() then 0 else 1
-		end,
-		AutoButtonColor = false,
-		Text = name,
-		TextColor3 = function()
-			return if chosen() then Style.Text else Style.TextFaint
-		end,
-		TextSize = Style.Size.Caption,
-		Font = Enum.Font.BuilderSansMedium,
-		LayoutOrder = order,
-		Activated = function()
-			open(name)
-		end,
-		corner(Style.Radius.S),
-		create("Frame")({
-			Size = UDim2.new(1, -2 * Style.Space.M, 0, 2),
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale(0.5, 1),
-			BackgroundColor3 = ACCENT,
-			BorderSizePixel = 0,
-			Visible = chosen,
-		}),
-	})
 end
 
 --[=[
@@ -398,8 +357,15 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	end)
 	local tabs: { any } = { list(0, true) }
 
-	for order, name in TABS do
-		table.insert(tabs, tabButton(name, order, tab, openTab))
+	for _, name in TABS do
+		table.insert(
+			tabs,
+			Kit.Tab(name, UDim2.fromScale(1 / #TABS, 1), function()
+				return tab() == name
+			end, function()
+				openTab(name)
+			end, Style.Size.Caption)
+		)
 	end
 
 	if lastTab == IN_PLACE and not scanned then
@@ -407,6 +373,7 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 	end
 
 	return create("Frame")({
+		Kit.ScrollIntoView(),
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = FIELD,
@@ -483,7 +450,8 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			}),
 		}),
 		create("TextLabel")({
-			Size = UDim2.new(1, 0, 0, Style.Height.Inline),
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Text = function()
 				return `No icons match "{query()}". Try another tab, or paste an image id.`
@@ -491,13 +459,15 @@ local function iconGrid(current: () -> string?, pick: (string?) -> ()): any
 			TextColor3 = Style.TextFaint,
 			TextSize = Style.Size.Caption,
 			Font = Enum.Font.BuilderSans,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextWrapped = true,
 			LayoutOrder = nextOrder(),
 			Visible = noMatch,
 		}),
 		create("ScrollingFrame")({
-			Size = UDim2.new(1, 0, 0, GRID_HEIGHT),
+			Size = function()
+				return UDim2.new(1, 0, 0, if noMatch() then Style.Height.Action + 2 * Style.Space.S else GRID_HEIGHT)
+			end,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			CanvasSize = UDim2.fromScale(0, 0),

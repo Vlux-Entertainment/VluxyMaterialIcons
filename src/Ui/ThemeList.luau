@@ -196,7 +196,12 @@ local function ThemeList(
 			}),
 			preview(function()
 				local rule = first()
-				local r, g, b = Hex.ToRgb(if rule and rule.Hex then rule.Hex else "2A2C32")
+
+				if not (rule and rule.Hex) then
+					return nil
+				end
+
+				local r, g, b = Hex.ToRgb(rule.Hex)
 
 				return Color3.fromRGB(r, g, b)
 			end, function()
@@ -220,6 +225,7 @@ local function ThemeList(
 				TextXAlignment = Enum.TextXAlignment.Left,
 				ClearTextOnFocus = false,
 				Hint.On("Click to rename"),
+				Kit.FocusStroke(true),
 				vide.action(function(instance: Instance)
 					local box = instance :: TextBox
 
@@ -375,7 +381,7 @@ local function ThemeList(
 				actions.Pick(name())
 				actions.MakeCustom(true)
 				renameNext(vide.untrack(store.Active))
-			end, "Copy to edit"),
+			end, "Duplicate to edit"),
 			create("TextButton")({
 				Size = UDim2.fromOffset(APPLY_WIDTH, Style.Height.Inline),
 				AnchorPoint = Vector2.new(1, 0.5),
@@ -404,7 +410,7 @@ local function ThemeList(
 				Activated = actions.Apply,
 				Hint.On(function()
 					if none() then
-						return "Remove every icon and colour this plugin set. One undo step (Ctrl+Z)."
+						return "Clear all icons this plugin set. Ctrl+Z undoes it"
 					elseif applied() and changed() then
 						return "Changed: Reapply to update the place"
 					end

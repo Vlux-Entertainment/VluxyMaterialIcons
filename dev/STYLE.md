@@ -37,9 +37,17 @@ Use a token, not a number. If no token fits, add one to Style.
 ## States
 - Hover: a clear background becomes Header; text or icon may turn Accent.
 - Selected row: `Selected` (38,34,52) fill plus a 2 px Accent bar on the left.
-- Selected tab: Header fill plus a 2 px Accent underline.
+- Selected tab: Text colour plus a 2 px Accent underline. Hover: Header fill (`Kit.Tab`). The icon
+  picker's five tabs use Caption size so "Widgets" and "In place" fit at the 330 px dock width.
+- On a Tooltip or Header surface, hover is one step lighter: InputStroke.
+- Open rule: Header fill plus a 1 px Accent stroke.
+- On (checkbox, switch): Accent.
 - Primary action already done (Apply when nothing changed): Card fill, Accent text, Accent stroke.
-- Focus and disabled: not defined yet (stage 4).
+- Focus: a field's stroke becomes Accent (1 px). A borderless field shows the stroke only while focused
+  (`Kit.FocusStroke`).
+- Disabled: TextFaint text, no hover; a hint says why. `Off` stays for switch tracks only.
+- No tint: an empty outlined square (InputStroke), never a dark colour.
+- Delete asks for a second click within 3 s; moving the pointer away does not cancel.
 
 ## Words
 - Short labels on screen. Explain on hover with `Hint.On(...)`, one sentence.
@@ -48,4 +56,5 @@ Use a token, not a number. If no token fits, add one to Style.
 
 ## Toast, tooltip, scrollbar
 - Toast and tooltip: Tooltip 52 fill, TooltipStroke, Radius.M, 13 Medium, inset M.
+- Tooltip shows after 0.4 s, under the pointer, and stays still.
 - Scrollbars: 4 px, `ScrollBar` 66.

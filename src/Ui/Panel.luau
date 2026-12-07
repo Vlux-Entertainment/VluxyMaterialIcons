@@ -4,7 +4,7 @@
 --[=[
 	The dock widget's contents: a top bar (Themes | Folders, new theme, settings), the theme list, and
 	the picked theme's rules, or the Folders page's tree. Click a theme to see its rules; Apply on the picked row styles the place. Built-in
-	and shared themes are read-only (Copy to edit). The Folders page sets one folder's or model's own
+	and shared themes are read-only (Duplicate to edit). The Folders page sets one folder's or model's own
 	look. Explanations live in hover hints.
 
 	@class Panel
@@ -30,7 +30,6 @@ local vide = require("../Packages/vide")
 local create = vide.create :: any
 
 local BACKGROUND = Style.Background
-local HEADER = Style.Header
 local FIELD = Style.Field
 local TEXT = Style.Text
 local DIM = Style.TextDim
@@ -132,7 +131,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		end,
 		Editable = customOn,
 		Locked = function()
-			say("Copy the theme to edit it", false)
+			say("Duplicate the theme to edit it", false)
 		end,
 		Set = actions.SetRules,
 	}
@@ -161,41 +160,14 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 
 	--[[
 		@param name string
-		@param order number
-		@return TextButton -- one segment of the page toggle; the open one is filled and underlined
+		@return TextButton -- one segment of the page toggle
 	]]
-	local function pageTab(name: string, order: number): any
-		local function chosen(): boolean
+	local function pageTab(name: string): any
+		return Kit.Tab(name, UDim2.new(0, PAGE_TAB_WIDTH, 1, 0), function()
 			return page() == name
-		end
-
-		return create("TextButton")({
-			Size = UDim2.new(0, PAGE_TAB_WIDTH, 1, 0),
-			BackgroundColor3 = HEADER,
-			BackgroundTransparency = function()
-				return if chosen() then 0 else 1
-			end,
-			AutoButtonColor = false,
-			Text = name,
-			TextColor3 = function()
-				return if chosen() then TEXT else DIM
-			end,
-			TextSize = Style.Size.Body,
-			Font = Enum.Font.BuilderSansMedium,
-			LayoutOrder = order,
-			Activated = function()
-				page(name)
-			end,
-			corner(Style.Radius.S),
-			create("Frame")({
-				Size = UDim2.new(1, -2 * Style.Space.M, 0, 2),
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.fromScale(0.5, 1),
-				BackgroundColor3 = ACCENT,
-				BorderSizePixel = 0,
-				Visible = chosen,
-			}),
-		})
+		end, function()
+			page(name)
+		end)
 	end
 
 	--[[ @return Frame -- the top bar: the page toggle, new theme and settings ]]
@@ -211,8 +183,8 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					Size = UDim2.new(0, PAGE_TAB_WIDTH * #PAGES, 1, 0),
 					BackgroundTransparency = 1,
 					list(0, true),
-					pageTab(PAGES[1], 1),
-					pageTab(PAGES[2], 2),
+					pageTab(PAGES[1]),
+					pageTab(PAGES[2]),
 				}),
 				rowButton("Settings", BUTTON_INSET, function()
 					return true
@@ -232,7 +204,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		})
 	end
 
-	--[[ @return Frame -- the rules of the picked theme, named in the header, with "Copy to edit" when read-only ]]
+	--[[ @return Frame -- the rules of the picked theme, named in the header, with "Duplicate" to edit when read-only ]]
 	local rootHeight = vide.source(600)
 	local topContent = vide.source(0)
 	local headHeight = vide.source(0)
@@ -269,18 +241,16 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 		end)
 	end
 
-	--[[ @return Frame -- the rules header: whose rules, "Copy to edit" when read-only, Add rule and search ]]
+	--[[ @return Frame -- the rules header: whose rules, Duplicate, Add rule and search ]]
 	local function rulesHeader(parts: { any }): any
-		local copyToEdit = Kit.TextAction(function()
-			return if customOn() then "Duplicate" else "Copy to edit"
-		end, function()
+		local copyToEdit = Kit.TextAction("Duplicate", function()
 			actions.MakeCustom(true)
 		end, function()
 			return not noneOn()
 		end, function()
 			return if customOn()
 				then "Make a copy of this theme"
-				else "Built-in and shared themes are read-only. This makes your own copy."
+				else "Built-in and shared themes are read-only. Duplicate to edit"
 		end)
 
 		copyToEdit.AnchorPoint = Vector2.new(1, 0.5)

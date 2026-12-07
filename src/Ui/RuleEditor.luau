@@ -149,6 +149,7 @@ local function nameList(rule: () -> any, change: (patch: { [string]: any }) -> (
 				TextXAlignment = Enum.TextXAlignment.Left,
 				ClearTextOnFocus = false,
 				LayoutOrder = 100000,
+				Kit.FocusStroke(true),
 				vide.action(function(box: Instance)
 					local input = box :: TextBox
 
@@ -273,8 +274,15 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 		end
 	end
 
-	local function swatch(): Color3
-		local r, g, b = Hex.ToRgb(rule().Hex or "2A2C32")
+	--[[ @return Color3? -- the rule's tint, or nil when it has none ]]
+	local function swatch(): Color3?
+		local hex = rule().Hex
+
+		if not hex then
+			return nil
+		end
+
+		local r, g, b = Hex.ToRgb(hex)
 
 		return Color3.fromRGB(r, g, b)
 	end
@@ -302,9 +310,7 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 	return create("Frame")({
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = function()
-			return if open() then HEADER else CARD
-		end,
+		BackgroundColor3 = HEADER,
 		BackgroundTransparency = function()
 			return if open() or hovered() then 0 else 1
 		end,
@@ -335,9 +341,6 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					editor.Locked()
 				end
 			end,
-			Hint.On(function()
-				return if open() then "Click to close" else ""
-			end),
 			preview(swatch, function()
 				return rule().Icon
 			end),
@@ -472,7 +475,12 @@ local function ruleRow(editor: RuleEditor, rule: () -> Rules.Rule, index: number
 					fieldLabel("Colour"),
 					create("TextButton")({
 						Size = UDim2.fromOffset(Style.Height.Inline, Style.Height.Inline),
-						BackgroundColor3 = swatch,
+						BackgroundColor3 = function()
+							return swatch() or FIELD
+						end,
+						BackgroundTransparency = function()
+							return if swatch() then 0 else 1
+						end,
 						Text = "",
 						LayoutOrder = nextOrder(),
 						Activated = function()

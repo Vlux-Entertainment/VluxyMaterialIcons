@@ -18,6 +18,9 @@ local vide = require("../Packages/vide")
 local create = vide.create :: any
 
 local MAX_WIDTH = 240
+local DELAY = 0.4
+local PAD_X = Style.Space.M
+local PAD_Y = Style.Space.S + 1
 
 local shown = vide.source(nil :: { Text: string, At: Vector2 }?)
 local origin = vide.source(Vector2.zero)
@@ -37,18 +40,41 @@ function Hint.On(text: any): any
 	return vide.action(function(instance: Instance)
 		local object = instance :: GuiObject
 
-		local function show(x: number, y: number)
-			local hint = read()
+		local pointer = Vector2.zero
+		local waiting: thread? = nil
 
-			shown(if hint == "" then nil else { Text = hint, At = Vector2.new(x, y) })
+		--[[ Cancels the pending show. ]]
+		local function stop()
+			if waiting then
+				task.cancel(waiting)
+				waiting = nil
+			end
 		end
 
+		--[[ Cancels the pending show and hides the hint. ]]
 		local function hide()
+			stop()
 			shown(nil)
 		end
 
-		object.MouseEnter:Connect(show)
-		object.MouseMoved:Connect(show)
+		--[[ Shows the hint at the stored pointer. ]]
+		local function show()
+			waiting = nil
+
+			local hint = read()
+
+			shown(if hint == "" then nil else { Text = hint, At = pointer })
+		end
+
+		-- the hint waits for a pause, shows where the pointer is then, and stays still
+		object.MouseEnter:Connect(function(x: number, y: number)
+			stop()
+			pointer = Vector2.new(x, y)
+			waiting = task.delay(DELAY, show)
+		end)
+		object.MouseMoved:Connect(function(x: number, y: number)
+			pointer = Vector2.new(x, y)
+		end)
 		object.MouseLeave:Connect(hide)
 		object.Destroying:Connect(hide)
 		object:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -75,10 +101,14 @@ end
 	@return Vector2 -- the hint's size for its text: one line when it fits, wrapped at MAX_WIDTH
 ]]
 local function measure(text: string): Vector2
-	local size =
-		TextService:GetTextSize(text, Style.Size.Body, Enum.Font.BuilderSans, Vector2.new(MAX_WIDTH - 16, math.huge))
+	local size = TextService:GetTextSize(
+		text,
+		Style.Size.Body,
+		Enum.Font.BuilderSansMedium,
+		Vector2.new(MAX_WIDTH - 2 * PAD_X - 2, math.huge)
+	)
 
-	return Vector2.new(math.ceil(size.X) + 16, math.ceil(size.Y) + 10)
+	return Vector2.new(math.ceil(size.X) + 2 * PAD_X + 2, math.ceil(size.Y) + 2 * PAD_Y)
 end
 
 --[=[
@@ -122,8 +152,8 @@ function Hint.Layer(): any
 				local box = size()
 				local at = if hint then hint.At - origin() else Vector2.zero
 				local x = math.clamp(at.X + 12, 4, math.max(area().X - box.X - 4, 4))
-				-- above the pointer, so it never covers the control below; under it only at the top edge
-				local y = if at.Y - box.Y - 10 < 0 then at.Y + 20 else at.Y - box.Y - 10
+				-- under the pointer like an OS tooltip; above it only when it would pass the bottom edge
+				local y = if at.Y + 20 + box.Y > area().Y - 4 then math.max(at.Y - box.Y - 10, 4) else at.Y + 20
 
 				return UDim2.fromOffset(x, y)
 			end,
@@ -138,9 +168,15 @@ function Hint.Layer(): any
 			end,
 			TextColor3 = Style.Text,
 			TextSize = Style.Size.Body,
-			Font = Enum.Font.BuilderSans,
+			Font = Enum.Font.BuilderSansMedium,
 			TextWrapped = true,
 			ZIndex = 100,
+			create("UIPadding")({
+				PaddingLeft = UDim.new(0, PAD_X),
+				PaddingRight = UDim.new(0, PAD_X),
+				PaddingTop = UDim.new(0, PAD_Y),
+				PaddingBottom = UDim.new(0, PAD_Y),
+			}),
 			create("UICorner")({ CornerRadius = UDim.new(0, Style.Radius.M) }),
 			create("UIStroke")({ Color = Style.TooltipStroke }),
 		}),
