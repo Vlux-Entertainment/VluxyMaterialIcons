@@ -3,12 +3,11 @@
 
 --[=[
 	The theme list at the top of the panel: one row per theme, with Apply, share, copy and delete on
-	the picked or hovered row, the settings row above them and a search box once there are many.
+	the picked or hovered row and a search box once there are many.
 
 	@class ThemeList
 ]=]
 
-local Controls = require("./Controls")
 local Hex = require("../Pure/Hex")
 local Hint = require("./Hint")
 local Icon = require("./Icons")
@@ -29,7 +28,6 @@ local TEXT = Style.Text
 local FAINT = Style.TextFaint
 local DIM = Style.TextDim
 local ACCENT = Style.Accent
-local ROW_HEIGHT = Kit.RowHeight
 local BUTTON_GAP = Kit.ButtonGap
 local BUTTON_INSET = Style.ButtonInset
 local SWATCH = Style.Swatch
@@ -45,7 +43,6 @@ local KIND_HINTS = {
 local corner = Kit.Corner
 local stroke = Kit.Stroke
 local divider = Kit.Divider
-local padding = Kit.Padding
 local list = Kit.List
 local rowButton = Kit.RowButton
 local preview = Kit.Preview
@@ -61,15 +58,13 @@ local displayName = Library.DisplayName
 	@param actions ThemeActions.ThemeActions
 	@param current () -> Library.Library -- the current values, read reactively
 	@param shared () -> { [string]: boolean } -- the names of the user's themes shared in the place
-	@param settingsOpen () -> boolean -- whether the settings row shows above the themes
 	@return { any } -- the theme list, with a search box once there are many themes
 ]=]
 local function ThemeList(
 	store: Store.Store,
 	actions: ThemeActions.ThemeActions,
 	current: () -> Library.Library,
-	shared: () -> { [string]: boolean },
-	settingsOpen: () -> boolean
+	shared: () -> { [string]: boolean }
 ): { any }
 	local changed = actions.Changed
 
@@ -371,26 +366,6 @@ local function ThemeList(
 			corner(Style.Radius.L),
 			stroke(),
 			list(0),
-			create("Frame")({
-				Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
-				BackgroundTransparency = 1,
-				LayoutOrder = 0,
-				Visible = settingsOpen,
-				divider(),
-				create("Frame")({
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					padding(Style.Space.M, 0),
-					Controls.Toggle({
-						Label = "Style inside packages",
-						Hint = "Off skips Wally Packages, _Index and Roblox packages",
-						Value = store.Packages,
-						Changed = function()
-							Store.Save(store)
-						end,
-					}),
-				}),
-			}),
 			vide.indexes(names, function(name: () -> string, index: number)
 				return themeRow(name, index, query)
 			end),
