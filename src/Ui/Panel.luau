@@ -19,6 +19,7 @@ local OverridePane = require("./OverridePane")
 local PlaceTree = require("../Services/PlaceTree")
 local RuleEditor = require("./RuleEditor")
 local RuleList = require("./RuleList")
+local SettingsPage = require("./SettingsPage")
 local Store = require("../State/Store")
 local Style = require("./Style")
 local Text = require("../Pure/Text")
@@ -63,10 +64,10 @@ type RuleEditor = RuleEditor.RuleEditor
 	@return () -> () -- unmounts it
 ]=]
 local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, widget: DockWidgetPluginGui): () -> ()
-	local settingsOpen = vide.source(false)
 	local openKey = vide.source(0)
 	local toast = vide.source("")
 	local page = vide.source(PAGES[1])
+	local lastPage = PAGES[1]
 	local paneHeight = vide.source(0)
 	local scroller: ScrollingFrame? = nil
 
@@ -217,13 +218,20 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				rowButton(
 					"Settings",
 					BUTTON_INSET,
-					themesOn,
 					function()
-						settingsOpen(not settingsOpen())
+						return true
+					end,
+					function()
+						if vide.untrack(page) == "Settings" then
+							page(lastPage)
+						else
+							lastPage = vide.untrack(page)
+							page("Settings")
+						end
 					end,
 					"Settings",
 					function()
-						return if settingsOpen() then ACCENT else TEXT
+						return if page() == "Settings" then ACCENT else TEXT
 					end
 				),
 			}),
@@ -395,8 +403,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 					vide.derive(function()
 						return Store.Library(store)
 					end),
-					vide.derive(actions.Shared),
-					settingsOpen
+					vide.derive(actions.Shared)
 				)),
 			}),
 			rulesHeader({ search }),
@@ -427,6 +434,16 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				table.unpack(listParts),
 			}),
 			vide.show(function()
+				return page() == "Settings"
+			end, function()
+				return Kit.Own(create("Frame")({
+					Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT),
+					Position = UDim2.fromOffset(0, HEADER_HEIGHT),
+					BackgroundTransparency = 1,
+					SettingsPage(store),
+				}))
+			end),
+			vide.show(function()
 				return page() == "Folders"
 			end, function()
 				local tree = PlaceTree.new()
@@ -453,7 +470,7 @@ local function Panel(store: Store.Store, actions: ThemeActions.ThemeActions, wid
 				Size = UDim2.new(1, -Style.Space.M * 2, 0, Style.Height.Inline),
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = function()
-					return UDim2.new(0.5, 0, 1, -Style.Space.M - (if themesOn() then 0 else paneHeight()))
+					return UDim2.new(0.5, 0, 1, -Style.Space.M - (if page() == "Folders" then paneHeight() else 0))
 				end,
 				Visible = function()
 					return toast() ~= ""
