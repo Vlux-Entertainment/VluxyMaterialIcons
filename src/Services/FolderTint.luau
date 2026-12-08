@@ -304,16 +304,17 @@ type Picker = (Instance) -> Rules.Rule | false
 --[[
 	@param library Library.Library -- with Active set to the theme to use
 	@param packages boolean -- whether to style inside packages too
-	@return Picker -- finds an instance's rule: none inside packages or when opted out, its override's
+	@param models boolean -- whether to style models too
+	@return Picker -- finds an instance's rule: none for models or inside packages when those are off, none when opted out, its override's
 		look when it has one, else the theme's; answers are reused across one sweep
 ]]
-local function picker(library: Library.Library, packages: boolean): Picker
+local function picker(library: Library.Library, packages: boolean, models: boolean): Picker
 	local matched: { [string]: Rules.Rule | false } = {}
 	local customs: { [string]: Rules.Rule } = {}
 	local packaged: { [Instance]: boolean } = {}
 
 	return function(instance: Instance): Rules.Rule | false
-		if not packages and inPackage(instance, packaged) then
+		if (not models and instance:IsA("Model")) or (not packages and inPackage(instance, packaged)) then
 			return false
 		end
 
@@ -389,7 +390,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 			-- renamed or deleted since Apply was pressed: matching nothing would strip every icon
 			error(`the theme "{wanted}" no longer exists, so nothing was changed`, 0)
 		end
-		local pick = picker(library, vide.untrack(store.Packages))
+		local pick = picker(library, vide.untrack(store.Packages), vide.untrack(store.Models))
 		local targets: { Instance } = {}
 		local names: { string } = {}
 		local picks: { Rules.Rule | false } = {}
@@ -524,7 +525,7 @@ function FolderTint.new(store: Store.Store): FolderTint
 
 			library.Active = name
 
-			local pick = picker(library, vide.untrack(store.Packages))
+			local pick = picker(library, vide.untrack(store.Packages), vide.untrack(store.Models))
 			local recording = ChangeHistoryService:TryBeginRecording("VluxyMaterialIcons")
 
 			if not recording then

@@ -34,6 +34,12 @@ local function SettingsPage(store: Store.Store): any
 			Value = store.Packages,
 			Changed = save,
 		}),
+		Controls.Toggle({
+			Label = "Style models",
+			Hint = "Off gives icons to folders only and puts models' own icons back",
+			Value = store.Models,
+			Changed = save,
+		}),
 	}
 
 	local children = {}
