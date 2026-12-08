@@ -44,6 +44,7 @@ local OLD_ICON = "VluxyMaterialIcons_PrevIcon"
 local OLD_TINT = "VluxyMaterialIcons_PrevTint"
 local PACKAGE_FOLDERS = { Packages = true, DevPackages = true, ServerPackages = true, _Index = true }
 local CLASSES = { "Folder", "Model" }
+local UNTINTED = Color3.new(0, 0, 0)
 local ROOTS = {
 	"Workspace",
 	"ReplicatedFirst",
@@ -278,17 +279,12 @@ local function apply(instance: Instance, rule: Rules.Rule?, looks: { [Rules.Rule
 		end
 
 		local wanted = look(rule, looks)
-		local oldIcon: Content?, oldTint: Color3? = nil, nil
-
-		if not wanted.Icon or (isFolder and not wanted.Tint) then
-			oldIcon, oldTint = previous(saved, isFolder)
-		end
-
+		local oldIcon: Content? = if wanted.Icon then nil else previous(saved, isFolder)
 		local ok = write(instance, "ExplorerIconContent", wanted.Icon or oldIcon)
-		local tint = wanted.Tint or oldTint
 
-		if isFolder and tint then
-			ok = write(instance, "IconTint", tint) and ok
+		if isFolder then
+			-- a rule without a colour shows the plain icon, not the folder's colour from before the plugin
+			ok = write(instance, "IconTint", wanted.Tint or UNTINTED) and ok
 		end
 
 		return ok

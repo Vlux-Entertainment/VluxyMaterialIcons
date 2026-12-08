@@ -13,6 +13,10 @@ How it works now:
   toolbar); one sweep, one undo step, because icons are saved in the place for everyone.
 - Rules: words-based matching (`Rules.Match`, word-indexed and cached); the first matching rule
   wins, an exact whole-name match beats a partial one.
+- Settings: "Style inside packages" and "Style models" (both off by default). With models off,
+  Apply and Refresh skip models and give back the own icons of models styled before.
+- A folder rule without a colour writes the untinted black, so the icon shows plain; the
+  folder's colour from before the plugin comes back only on release (Default theme or Off).
 - Each styled instance keeps its previous look in one attribute, `VluxyMaterialIcons_Prev`
   (`""` = no icon and no tint, else `icon|RRGGBB`). Re-applying the same theme writes nothing.
 - Overrides: `VluxyMaterialIcons_Override` on a folder or model (`Pure/Override`): absent = Auto
